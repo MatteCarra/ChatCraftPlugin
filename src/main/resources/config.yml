@@ -1,0 +1,15 @@
+# ChatCraft plugin configuration (owner program).
+
+# Set to false to stop appearing in the app's Featured list (you stay verified).
+listing: true
+
+# Languages your server is listed under. Only the primary subtag is used,
+# e.g. pt-BR -> pt. An empty list means the server is not listed.
+languages: []
+
+# Your server address as players see it, host[:port] (default port 25565).
+# Optional; when set, /chatcraft verify uses it without an argument.
+# address: play.example.com:25565
+
+# Up to 3 https vote links shown in the app. Non-https links are ignored.
+vote-links: []
