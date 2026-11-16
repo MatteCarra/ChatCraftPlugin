@@ -3,3 +3,12 @@ version: 1.0.0
 main: app.chatcraft.plugin.ChatCraftPlugin
 description: ChatCraft owner program plugin - free featured visibility in the ChatCraft server list after a one-time verification.
 authors: [ChatCraft]
+commands:
+  chatcraft:
+    description: ChatCraft owner program commands.
+    usage: /chatcraft verify [host[:port]] | /chatcraft status
+    permission: chatcraft.admin
+permissions:
+  chatcraft.admin:
+    description: Allows using /chatcraft (server operators by default).
+    default: op

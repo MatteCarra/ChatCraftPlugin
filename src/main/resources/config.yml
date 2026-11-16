@@ -1,5 +1,9 @@
 # ChatCraft plugin configuration (owner program).
 
+# Display name shown in the app's server list. When empty, the server.properties
+# motd is used.
+# name: My Server
+
 # Set to false to stop appearing in the app's Featured list (you stay verified).
 listing: true
 

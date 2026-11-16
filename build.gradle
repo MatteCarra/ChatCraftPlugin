@@ -1,5 +1,10 @@
 plugins {
     id 'java'
+    // Shadow jar for distribution: the final artifact is a single
+    // ChatCraft-<version>.jar. No obfuscation and no minimisation - all
+    // dependencies are compileOnly (Spigot ships Gson), so nothing is
+    // relocated or shaded.
+    id 'com.gradleup.shadow' version '9.6.1'
 }
 
 group = 'app.chatcraft'
@@ -40,11 +45,30 @@ dependencies {
     testImplementation 'junit:junit:4.13.2'
     // Same Gson the server provides at runtime, for the unit tests.
     testImplementation 'com.google.code.gson:gson:2.2.4'
+    // Tests touch classes that implement Bukkit interfaces (e.g.
+    // VerifyChannelListener), so the API must be on the test classpath too.
+    testImplementation 'org.spigotmc:spigot-api:1.8.8-R0.1-SNAPSHOT'
 }
 
 test {
     useJUnit()
     testLogging {
         events 'PASSED', 'FAILED', 'SKIPPED'
+    }
+}
+
+// The plain jar is disabled so `build` produces exactly one artifact in
+// build/libs: the shadow jar below.
+jar {
+    enabled = false
+}
+
+shadowJar {
+    archiveFileName = "ChatCraft-${project.version}.jar"
+    manifest {
+        attributes(
+                'Implementation-Title': 'ChatCraft',
+                'Implementation-Version': project.version
+        )
     }
 }
