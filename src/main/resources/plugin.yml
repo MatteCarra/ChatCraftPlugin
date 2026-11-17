@@ -7,6 +7,9 @@ commands:
   chatcraft:
     description: ChatCraft owner program commands. Each sub-command checks its own permission.
     usage: /chatcraft verify [host[:port]] | /chatcraft status | /chatcraft staff [host[:port]] | /chatcraft staff remove <name> | /chatcraft alert <text>
+  report:
+    description: Report a player to the server staff (when reports are enabled in config.yml).
+    usage: /report <player> [reason]
 permissions:
   chatcraft.admin:
     description: /chatcraft verify, status, alert and staff removal (server operators by default).

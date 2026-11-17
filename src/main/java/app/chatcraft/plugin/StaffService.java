@@ -59,7 +59,7 @@ public class StaffService {
     private final StaffConfig config;
     private final TokenIssuer tokens;
     private final Clock clock;
-    private final Supplier<List<Alert>> recentAlerts;
+    private Supplier<List<Alert>> recentAlerts;
 
     public StaffService(StaffRegistry registry, StaffConfig config, TokenIssuer tokens, Clock clock, Supplier<List<Alert>> recentAlerts) {
         this.registry = registry;
@@ -174,6 +174,11 @@ public class StaffService {
 
     public void onUnenroll(UUID player, String deviceId) {
         registry.removeDevice(player, deviceId);
+    }
+
+    /** Replaces the recent-alerts supplier (AlertService wires itself in after construction). */
+    public void setRecentAlerts(Supplier<List<Alert>> recentAlerts) {
+        this.recentAlerts = recentAlerts;
     }
 
     public StaffRegistry registry() {

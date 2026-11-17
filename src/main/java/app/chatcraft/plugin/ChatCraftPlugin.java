@@ -14,6 +14,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.io.File;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.UUID;
 
 /**
  * ChatCraft owner-program plugin. Stage 1: loads the config, prepares the
@@ -55,6 +56,41 @@ public class ChatCraftPlugin extends JavaPlugin {
                 () -> java.util.Collections.emptyList()); // AlertService (P6) replaces this supplier
         final StaffCommand staffCommand = new StaffCommand(this, pluginConfig, staffService, Clock.systemUTC());
 
+        // Stage 2 alerts: push client (signed relay route) + alert service, wired into the staff service
+        PushKeyStore pushKeys = new PushKeyStore(new File(getDataFolder(), "push-key.der"), getLogger());
+        PushClient pushClient = new PushClient(new PushClient.Http(), pushKeys, Clock.systemUTC(), getLogger(),
+                System.getProperty(PushClient.BASE_URL_PROPERTY, PushClient.DEFAULT_BASE_URL));
+        Addresses.Address pushAddress = pluginConfig.getAddress() != null ? pluginConfig.getAddress()
+                : new Addresses.Address(Bukkit.getIp() == null || Bukkit.getIp().isEmpty() ? "localhost" : Bukkit.getIp(), Bukkit.getPort());
+        final String staffChannelName = StaffChannelListener.channelNameFor(Bukkit.getBukkitVersion());
+        AlertService alertService = new AlertService(staffRegistry, pushClient,
+                (player, msg) -> {
+                    Player pl = Bukkit.getPlayer(player);
+                    if (pl != null) {
+                        pl.sendPluginMessage(ChatCraftPlugin.this, staffChannelName,
+                                msg.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    }
+                },
+                new BukkitServerFacts(this), pushAddress, staffConfig, Clock.systemUTC(),
+                new AlertService.PermissionCheck() {
+                    @Override public boolean isOnlineWithPermission(UUID player) {
+                        Player pl = Bukkit.getPlayer(player);
+                        return pl != null && pl.hasPermission(CommandAuth.STAFF);
+                    }
+                    @Override public boolean isOnline(UUID player) {
+                        return Bukkit.getPlayer(player) != null;
+                    }
+                },
+                name -> {
+                    Player pl = Bukkit.getPlayerExact(name);
+                    return pl != null ? pl.getName() : null;
+                });
+        staffService.setRecentAlerts(alertService::recent);
+        final AlertCommand alertCommand = new AlertCommand(alertService);
+        if (getCommand("report") != null) {
+            getCommand("report").setExecutor(new ReportCommand(alertService));
+        }
+
         final VerifyCommand verifyCommand = new VerifyCommand(this, pluginConfig, verificationService);
         final StatusCommand statusCommand = new StatusCommand(heartbeatTask);
         if (getCommand("chatcraft") != null) {
@@ -66,6 +102,9 @@ public class ChatCraftPlugin extends JavaPlugin {
                     }
                     if (args.length > 0 && args[0].equalsIgnoreCase("staff")) {
                         return staffCommand.onCommand(sender, command, label, args);
+                    }
+                    if (args.length > 0 && args[0].equalsIgnoreCase("alert")) {
+                        return alertCommand.onCommand(sender, command, label, args);
                     }
                     return verifyCommand.onCommand(sender, command, label, args);
                 }
