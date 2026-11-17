@@ -24,8 +24,9 @@ public class StatusCommand implements CommandExecutor {
             sender.sendMessage(ChatColor.YELLOW + "Usage: /" + label + " status");
             return true;
         }
-        if (!sender.hasPermission(VerifyCommand.PERMISSION)) {
-            sender.sendMessage(ChatColor.RED + "You need the '" + VerifyCommand.PERMISSION + "' permission (granted to server operators by default).");
+        String perm = CommandAuth.required(args);
+        if (!sender.hasPermission(perm)) {
+            sender.sendMessage(ChatColor.RED + "You need the '" + perm + "' permission (granted to server operators by default).");
             return true;
         }
         boolean verified = heartbeat.isVerified();

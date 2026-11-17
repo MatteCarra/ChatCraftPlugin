@@ -38,8 +38,9 @@ public class VerifyCommand implements CommandExecutor {
             sender.sendMessage(ChatColor.YELLOW + "Usage: /" + label + " verify [host[:port]]");
             return true;
         }
-        if (!sender.hasPermission(PERMISSION)) {
-            sender.sendMessage(ChatColor.RED + "You need the '" + PERMISSION + "' permission (granted to server operators by default).");
+        String perm = CommandAuth.required(args);
+        if (!sender.hasPermission(perm)) {
+            sender.sendMessage(ChatColor.RED + "You need the '" + perm + "' permission (granted to server operators by default).");
             return true;
         }
         if (!(sender instanceof Player)) {

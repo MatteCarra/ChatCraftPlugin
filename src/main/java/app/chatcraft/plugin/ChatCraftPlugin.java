@@ -5,10 +5,15 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.time.Clock;
+import java.time.Instant;
 
 /**
  * ChatCraft owner-program plugin. Stage 1: loads the config, prepares the
@@ -23,6 +28,8 @@ public class ChatCraftPlugin extends JavaPlugin {
     private VerificationService verificationService;
     private HeartbeatTask heartbeatTask;
     private String verifyChannel;
+    private StaffService staffService;
+    private String staffChannel;
 
     @Override
     public void onEnable() {
@@ -39,6 +46,15 @@ public class ChatCraftPlugin extends JavaPlugin {
                 new BukkitServerFacts(this), getLogger());
         heartbeatTask.start(this);
 
+        // Stage 2: staff toolkit - registry, enrolment service, staff channel, /chatcraft staff
+        StaffConfig staffConfig = new StaffConfig(getConfig(), getLogger());
+        StaffRegistry staffRegistry = new StaffRegistry(new File(getDataFolder(), "staff.json"));
+        staffRegistry.pruneStale(Instant.now());
+        TokenIssuer tokenIssuer = new TokenIssuer(Clock.systemUTC());
+        staffService = new StaffService(staffRegistry, staffConfig, tokenIssuer, Clock.systemUTC(),
+                () -> java.util.Collections.emptyList()); // AlertService (P6) replaces this supplier
+        final StaffCommand staffCommand = new StaffCommand(this, pluginConfig, staffService, Clock.systemUTC());
+
         final VerifyCommand verifyCommand = new VerifyCommand(this, pluginConfig, verificationService);
         final StatusCommand statusCommand = new StatusCommand(heartbeatTask);
         if (getCommand("chatcraft") != null) {
@@ -47,6 +63,9 @@ public class ChatCraftPlugin extends JavaPlugin {
                 public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
                     if (args.length > 0 && args[0].equalsIgnoreCase("status")) {
                         return statusCommand.onCommand(sender, command, label, args);
+                    }
+                    if (args.length > 0 && args[0].equalsIgnoreCase("staff")) {
+                        return staffCommand.onCommand(sender, command, label, args);
                     }
                     return verifyCommand.onCommand(sender, command, label, args);
                 }
@@ -66,6 +85,20 @@ public class ChatCraftPlugin extends JavaPlugin {
                             }
                         }));
 
+        staffChannel = StaffChannelListener.channelNameFor(Bukkit.getBukkitVersion());
+        StaffChannelListener staffListener = new StaffChannelListener(this, staffService, getLogger(), staffChannel);
+        getServer().getMessenger().registerIncomingPluginChannel(this, staffChannel, staffListener);
+        getServer().getMessenger().registerOutgoingPluginChannel(this, staffChannel);
+
+        // A join without the staff permission removes the player's devices; with it, refreshes lastSeen.
+        Bukkit.getPluginManager().registerEvents(new Listener() {
+            @EventHandler
+            public void onJoin(PlayerJoinEvent e) {
+                Player p = e.getPlayer();
+                staffService.onJoin(p.getUniqueId(), p.hasPermission(CommandAuth.STAFF), Instant.now());
+            }
+        }, this);
+
         getLogger().info("ChatCraft enabled (listing=" + pluginConfig.isListing()
                 + ", languages=" + pluginConfig.getLanguages()
                 + ", verify channel '" + verifyChannel + "')");
@@ -75,6 +108,10 @@ public class ChatCraftPlugin extends JavaPlugin {
     public void onDisable() {
         if (verifyChannel != null) {
             getServer().getMessenger().unregisterIncomingPluginChannel(this, verifyChannel);
+        }
+        if (staffChannel != null) {
+            getServer().getMessenger().unregisterIncomingPluginChannel(this, staffChannel);
+            getServer().getMessenger().unregisterOutgoingPluginChannel(this, staffChannel);
         }
     }
 
@@ -92,6 +129,10 @@ public class ChatCraftPlugin extends JavaPlugin {
 
     public HeartbeatTask getHeartbeatTask() {
         return heartbeatTask;
+    }
+
+    public StaffService getStaffService() {
+        return staffService;
     }
 
     /** Adapts Bukkit's FileConfiguration to {@link PluginConfig.ConfigSource}. */

@@ -61,6 +61,36 @@ keep the plugin enabled.
 |---|---|---|
 | `/chatcraft verify [host[:port]]` | `chatcraft.admin` (ops by default) | Starts verification; prints the link to open in the ChatCraft app |
 | `/chatcraft status` | `chatcraft.admin` (ops by default) | Shows verified/listed state and the last heartbeat result |
+| `/chatcraft staff [host[:port]]` | `chatcraft.staff` (ops by default) | Prints the single-use enrolment link (15 min) for a staff phone |
+| `/chatcraft staff remove <name>` | `chatcraft.admin` (ops by default) | Removes a staff member's enrolled devices by name |
+| `/chatcraft alert <text>` | `chatcraft.admin` (ops by default) | Raises a console alert to all enrolled staff devices |
+| `/report <player> [reason]` | any player, when `reports: true` | Raises a report alert (rate-limited by `report-cooldown-seconds`) |
+
+## Staff toolkit (stage 2)
+
+Players you grant `chatcraft.staff` to (in your permission plugin; ops have it by
+default) enrol a phone once: `/chatcraft staff` prints a link
+(`https://api.chatcraft.app/s?...`); open it in the ChatCraft app, which connects to
+your server, registers the `chatcraft:staff` plugin channel and enrols the device.
+From then on every alert — a player's `/report` or your `/chatcraft alert <text>` —
+is sent to every enrolled device as an **encrypted push** (AES-256-GCM with a
+per-device key made by the app; the relay only sees ciphertext, push tokens and IPs)
+and, when the staff member is online, also in-session. In the app the staff member
+sees the alert and can run your `staff-actions` templates (kick, mute, ...), which
+the app sends as ordinary chat commands **as the staff player** — your server's own
+permissions apply; the plugin never runs commands for staff.
+
+Limits and rules: 3 devices per player, 30 per server; devices not seen for 30 days
+are pruned, and a join without `chatcraft.staff` removes the player's devices on the
+spot. The plugin sends at most 100 pushes per hour across all staff (excess is
+dropped with a log line; in-session delivery is unaffected). Pushes go through the
+relay's signed `POST /v1/push` route with per-server, per-IP and global budgets.
+
+Known gap: a staff member who loses `chatcraft.staff` and never joins again keeps
+receiving report pushes until you run `/chatcraft staff remove <name>` or their
+devices go stale after 30 days. Removing the ChatCraft app / deleting the server in
+the app stops alerts on the phone immediately, but the plugin keeps the device entry
+until removal or staleness (the phone may be offline, so the plugin is not told).
 
 ## Build
 

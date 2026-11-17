@@ -44,21 +44,23 @@ public class VerifyChannelListener implements PluginMessageListener {
      * below. Unparseable versions are assumed modern.
      */
     public static String channelNameFor(String bukkitVersion) {
+        return isModernChannel(bukkitVersion) ? MODERN_CHANNEL : LEGACY_CHANNEL;
+    }
+
+    /** True when namespaced plugin channels (with a colon) exist: Minecraft 1.13+. Unparseable versions are assumed modern. */
+    public static boolean isModernChannel(String bukkitVersion) {
         if (bukkitVersion != null) {
             String v = bukkitVersion.split("-", 2)[0].trim();
             String[] parts = v.split("\\.");
             try {
                 int major = Integer.parseInt(parts[0]);
                 int minor = parts.length > 1 ? Integer.parseInt(parts[1]) : 0;
-                if (major > 1 || (major == 1 && minor >= 13)) {
-                    return MODERN_CHANNEL;
-                }
-                return LEGACY_CHANNEL;
+                return major > 1 || (major == 1 && minor >= 13);
             } catch (NumberFormatException ignored) {
                 // fall through to the modern default
             }
         }
-        return MODERN_CHANNEL;
+        return true;
     }
 
     @Override
