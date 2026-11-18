@@ -5,6 +5,9 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -95,6 +98,37 @@ public class StaffRegistryTest {
         r.pruneStale(now);
         assertTrue(r.devicesOf(p1).isEmpty());
         assertEquals(1, r.devicesOf(p2).size());
+    }
+
+    @Test
+    public void savedFileIsOwnerOnlyAndWrittenViaTempPlusRename() throws Exception {
+        File f = new File(tmp.getRoot(), "staff.json");
+        StaffRegistry r = new StaffRegistry(f);
+        r.add(UUID.randomUUID(), "Steve", dev("k1")).get();
+        assertTrue(f.exists());
+        assertEquals("secret staff.json must be rw------- like the other secret files",
+                "rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(f.toPath())));
+        assertFalse("no temp file left behind after the atomic move",
+                new File(tmp.getRoot(), "staff.json.tmp").exists());
+        // and the atomically-written file reloads fine
+        assertEquals(1, new StaffRegistry(f).all().size());
+    }
+
+    @Test
+    public void corruptFileIsRenamedAsideOnLoadAndNeverOverwrittenBySave() throws Exception {
+        File f = new File(tmp.getRoot(), "staff.json");
+        Files.write(f.toPath(), "{broken".getBytes(StandardCharsets.UTF_8));
+        StaffRegistry r = new StaffRegistry(f); // load fails: registry starts empty, file preserved aside
+        assertTrue(r.all().isEmpty());
+        File[] asides = tmp.getRoot().listFiles((d, n) -> n.startsWith("staff.json.corrupt-"));
+        assertNotNull("corrupt file renamed aside", asides);
+        assertEquals(1, asides.length);
+        assertEquals("{broken", new String(Files.readAllBytes(asides[0].toPath()), StandardCharsets.UTF_8));
+        // a later mutation saves a fresh staff.json and does NOT overwrite the corrupt one
+        r.add(UUID.randomUUID(), "Steve", dev("k1")).get();
+        assertEquals(1, new StaffRegistry(f).all().size());
+        assertEquals("corrupt file still intact after a save()", "{broken",
+                new String(Files.readAllBytes(asides[0].toPath()), StandardCharsets.UTF_8));
     }
 
     @Test

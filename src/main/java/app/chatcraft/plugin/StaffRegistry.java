@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.logging.Logger;
 
 /**
  * The enrolled staff devices, persisted as JSON in {@code plugins/ChatCraft/staff.json}.
@@ -65,6 +66,18 @@ public class StaffRegistry {
         } catch (Exception e) {
             System.err.println("[ChatCraft] could not read " + file + " (" + e.getMessage() + "), starting with an empty staff registry");
             byPlayer.clear();
+            preserveCorruptFile(); // a later save() must never overwrite the unreadable enrolments
+        }
+    }
+
+    /** Renames an unreadable staff.json aside (staff.json.corrupt-<ts>) so it is not lost to the next save(). */
+    private void preserveCorruptFile() {
+        if (!file.exists()) return;
+        File aside = new File(file.getAbsoluteFile().getParentFile(), file.getName() + ".corrupt-" + System.currentTimeMillis());
+        try {
+            Files.move(file.toPath(), aside.toPath());
+        } catch (IOException e) {
+            System.err.println("[ChatCraft] could not preserve corrupt " + file + " as " + aside.getName() + ": " + e.getMessage());
         }
     }
 
@@ -185,7 +198,9 @@ public class StaffRegistry {
                 o.addProperty("lastSeen", d.lastSeen);
                 arr.add(o);
             }
-            Files.write(file.toPath(), arr.toString().getBytes(StandardCharsets.UTF_8));
+            // staff.json holds push keys and FCM/APNs tokens: write it atomically and owner-only,
+            // exactly like the other secret files (PushKeyStore / FileCredentialStore)
+            PushKeyStore.writeAtomic(file, arr.toString().getBytes(StandardCharsets.UTF_8), Logger.getLogger(StaffRegistry.class.getName()));
         } catch (IOException e) {
             // registry persistence failure: log, keep running in memory
             System.err.println("[ChatCraft] could not write " + file + ": " + e.getMessage());

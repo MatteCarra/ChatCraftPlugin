@@ -73,27 +73,29 @@ public class PushKeyStore {
         if (parent != null && !parent.exists() && !parent.mkdirs()) {
             throw new IOException("cannot create " + parent);
         }
-        writeAtomic(file, pkcs8);
-        writeAtomic(pubFile(), x509);
+        writeAtomic(file, pkcs8, logger);
+        writeAtomic(pubFile(), x509, logger);
     }
 
-    private void writeAtomic(File target, byte[] der) throws IOException {
+    /** Writes via a temp file + atomic rename, so readers never see a half-written file (shared with StaffRegistry). */
+    static void writeAtomic(File target, byte[] data, Logger logger) throws IOException {
         Path tmp = new File(target.getParentFile(), target.getName() + ".tmp").toPath();
-        Files.write(tmp, der);
-        restrictToOwner(tmp);
+        Files.write(tmp, data);
+        restrictToOwner(tmp, logger);
         try {
             Files.move(tmp, target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (java.nio.file.AtomicMoveNotSupportedException e) {
             Files.move(tmp, target.toPath(), StandardCopyOption.REPLACE_EXISTING);
         }
-        restrictToOwner(target.toPath());
+        restrictToOwner(target.toPath(), logger);
     }
 
-    private void restrictToOwner(Path path) {
+    /** chmod rw------- on POSIX filesystems; warns where that is not supported (shared with StaffRegistry). */
+    static void restrictToOwner(Path path, Logger logger) {
         try {
             Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rw-------"));
         } catch (UnsupportedOperationException e) {
-            logger.warning("[ChatCraft] " + path + " is on a filesystem without POSIX permissions; the push key cannot be chmod'ed to owner-only");
+            logger.warning("[ChatCraft] " + path + " is on a filesystem without POSIX permissions; the file cannot be chmod'ed to owner-only");
         } catch (IOException e) {
             logger.warning("[ChatCraft] could not restrict permissions of " + path + ": " + e);
         }

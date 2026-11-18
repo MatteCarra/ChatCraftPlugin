@@ -159,8 +159,15 @@ public class AlertService {
         if (targetName == null || !PLACEHOLDER_NAME.matcher(targetName).matches()) return ReportResult.BAD_NAME;
         long now = clock.millis();
         synchronized (this) {
+            long cooldownMs = staffConfig.reportCooldownSeconds() * 1000L;
+            // prune entries older than the cooldown window: they can never trigger COOLDOWN again,
+            // so the bookkeeping map stays bounded by reporters inside one window
+            Iterator<Map.Entry<UUID, Long>> it = lastReportAt.entrySet().iterator();
+            while (it.hasNext()) {
+                if (it.next().getValue() <= now - cooldownMs) it.remove();
+            }
             Long last = lastReportAt.get(reporter);
-            if (last != null && now - last < staffConfig.reportCooldownSeconds() * 1000L) return ReportResult.COOLDOWN;
+            if (last != null && now - last < cooldownMs) return ReportResult.COOLDOWN;
             lastReportAt.put(reporter, now);
         }
         String exact = names.exactOnlineName(targetName);
@@ -168,5 +175,10 @@ public class AlertService {
         String text = (reason == null || reason.trim().isEmpty()) ? "Reported " + target : reason;
         raise(create("report", reporterName, text, target));
         return ReportResult.ACCEPTED;
+    }
+
+    /** Test hook: size of the report-cooldown bookkeeping map (pruned to the cooldown window in tryReport). */
+    synchronized int lastReportAtSize() {
+        return lastReportAt.size();
     }
 }

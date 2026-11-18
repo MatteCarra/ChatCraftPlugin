@@ -143,6 +143,22 @@ public class AlertServiceTest {
     }
 
     @Test
+    public void reportCooldownMapIsPrunedToTheCooldownWindow() {
+        UUID r1 = UUID.randomUUID();
+        UUID r2 = UUID.randomUUID();
+        assertEquals(AlertService.ReportResult.ACCEPTED, service.tryReport(r1, "Alex", "a", "R"));
+        clock.now = T0.plusSeconds(10); // both entries inside the 30s cooldown window
+        assertEquals(AlertService.ReportResult.ACCEPTED, service.tryReport(r2, "Alex", "b", "R"));
+        assertEquals(2, service.lastReportAtSize());
+        // advance past the cooldown window for both entries, then one more report prunes them
+        clock.now = T0.plusSeconds(10 + 31);
+        assertEquals(AlertService.ReportResult.ACCEPTED, service.tryReport(UUID.randomUUID(), "Alex", "c", "R"));
+        assertEquals("old cooldown entries pruned, map stays bounded", 1, service.lastReportAtSize());
+        // a pruned reporter is no longer in cooldown
+        assertEquals(AlertService.ReportResult.ACCEPTED, service.tryReport(r1, "Alex", "d", "R"));
+    }
+
+    @Test
     public void reportAtAAndSteveWithArgsCreateNothing() {
         UUID reporter = UUID.randomUUID();
         assertEquals(AlertService.ReportResult.BAD_NAME, service.tryReport(reporter, "@a", "x", "R"));
