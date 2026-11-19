@@ -82,8 +82,16 @@ permissions apply; the plugin never runs commands for staff.
 
 Limits and rules: 3 devices per player, 30 per server; devices not seen for 30 days
 are pruned, and a join without `chatcraft.staff` removes the player's devices on the
-spot. The plugin sends at most 100 pushes per hour across all staff (excess is
-dropped with a log line; in-session delivery is unaffected). Pushes go through the
+spot. The plugin sends at most 100 pushes per hour across all staff, counted per device;
+players' `/report` alerts may use at most 60 of them so console alerts always have
+room. A batch that only partly fits is sent in part; the excess is dropped with a log
+line and in-session delivery is unaffected. Pushes are sent on a background thread, so
+a slow relay never stalls the server. A staff phone that is connected but in the
+background gets the alert in-session silently, so if its push is dropped it is not
+notified at all. A join without `chatcraft.staff` removes the player's devices, so a
+permission plugin that loads late or grants it per world can drop a valid enrolment
+(the staff member enrols again). Behind ViaVersion the channel name can differ between
+plugin and app; staff messages are then not delivered. Pushes go through the
 relay's signed `POST /v1/push` route with per-server, per-IP and global budgets.
 
 Known gap: a staff member who loses `chatcraft.staff` and never joins again keeps
