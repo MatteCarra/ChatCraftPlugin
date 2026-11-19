@@ -180,9 +180,11 @@ public class StaffServiceTest {
         evil.addProperty("v", 1);
         evil.addProperty("deviceId", alexDevice);
         evil.addProperty("pushToken", "evil-token");
+        String steveToken = registry.devicesOf(steve).get(0).pushToken;
+        String alexToken = registry.devicesOf(alex).get(0).pushToken;
         service.onHello(steve, true, evil);
-        assertEquals("fcm-token-1", registry.devicesOf(steve).get(0).pushToken);
-        assertEquals("fcm-token-1", registry.devicesOf(alex).get(0).pushToken);
+        assertEquals(steveToken, registry.devicesOf(steve).get(0).pushToken);
+        assertEquals(alexToken, registry.devicesOf(alex).get(0).pushToken);
     }
 
     @Test
