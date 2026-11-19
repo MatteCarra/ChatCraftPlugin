@@ -49,31 +49,36 @@ public class StaffChannelListener implements PluginMessageListener {
         } catch (Exception e) {
             return;
         }
+        JsonObject reply = handle(service, player.getUniqueId(), player.getName(), player.hasPermission(CommandAuth.STAFF), msg);
+        if (reply == null) return;
+        if ("enrolled".equals(reply.get("t").getAsString())) {
+            logger.info("[ChatCraft] a device of " + player.getName() + " enrolled for staff alerts");
+        }
+        send(player, reply);
+    }
+
+    /**
+     * The answer to one app message, or null for none. Pure (no Bukkit types) so it is unit-tested:
+     * a {@code hello} from someone without {@code chatcraft.staff} removes their devices and gets no
+     * reply, so the templates and recent reports in {@code info} are never handed to a plain player.
+     */
+    static JsonObject handle(StaffService service, UUID sender, String senderName, boolean hasStaff, JsonObject msg) {
         String t = msg.has("t") && msg.get("t").isJsonPrimitive() ? msg.get("t").getAsString() : null;
-        if (t == null) return;
-        UUID sender = player.getUniqueId();
-        boolean hasStaff = player.hasPermission(CommandAuth.STAFF);
+        if (t == null) return null;
         switch (t) {
             case "hello":
                 service.onHello(sender, hasStaff, msg);
-                send(player, service.infoFor(sender));
-                break;
-            case "enroll": {
-                StaffService.EnrollOutcome outcome = service.onEnroll(sender, player.getName(), hasStaff, msg);
-                send(player, outcome.toJson());
-                if (outcome.isOk()) {
-                    logger.info("[ChatCraft] a device of " + player.getName() + " enrolled for staff alerts");
-                }
-                break;
-            }
+                return hasStaff ? service.infoFor(sender) : null;
+            case "enroll":
+                return service.onEnroll(sender, senderName, hasStaff, msg).toJson();
             case "unenroll": {
                 String deviceId = msg.has("deviceId") && msg.get("deviceId").isJsonPrimitive()
                         ? msg.get("deviceId").getAsString() : null;
                 if (deviceId != null) service.onUnenroll(sender, deviceId);
-                break;
+                return null;
             }
             default:
-                break;
+                return null;
         }
     }
 

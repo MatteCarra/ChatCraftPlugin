@@ -84,6 +84,10 @@ public class StaffRegistry {
     /** Adds a device; returns the new deviceId, or empty when a limit is hit. */
     public synchronized Optional<String> add(UUID player, String name, DeviceInfo d) {
         List<Device> mine = byPlayer.computeIfAbsent(player, k -> new ArrayList<>());
+        // the same phone enrolling again (same push token) replaces its old entry instead of using up the limit
+        if (d.pushToken != null && !d.pushToken.isEmpty()) {
+            mine.removeIf(old -> d.pushToken.equals(old.pushToken));
+        }
         if (mine.size() >= MAX_DEVICES_PER_PLAYER) return Optional.empty();
         if (all().size() >= MAX_DEVICES_TOTAL) return Optional.empty();
         Device dev = new Device();
@@ -113,7 +117,7 @@ public class StaffRegistry {
     public synchronized void updateToken(UUID player, String deviceId, String pushToken, Instant now) {
         Device d = find(byPlayer.get(player), deviceId);
         if (d == null) return;
-        d.pushToken = pushToken;
+        if (pushToken != null && !pushToken.isEmpty()) d.pushToken = pushToken; // never wipe a good token with a blank
         d.lastSeen = now.getEpochSecond();
         save();
     }

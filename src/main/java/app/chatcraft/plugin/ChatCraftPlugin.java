@@ -31,6 +31,7 @@ public class ChatCraftPlugin extends JavaPlugin {
     private String verifyChannel;
     private StaffService staffService;
     private String staffChannel;
+    private java.util.concurrent.ExecutorService pushExecutor;
 
     @Override
     public void onEnable() {
@@ -63,6 +64,11 @@ public class ChatCraftPlugin extends JavaPlugin {
         Addresses.Address pushAddress = pluginConfig.getAddress() != null ? pluginConfig.getAddress()
                 : new Addresses.Address(Bukkit.getIp() == null || Bukkit.getIp().isEmpty() ? "localhost" : Bukkit.getIp(), Bukkit.getPort());
         final String staffChannelName = StaffChannelListener.channelNameFor(Bukkit.getBukkitVersion());
+        pushExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+            Thread th = new Thread(r, "ChatCraft-push");
+            th.setDaemon(true);
+            return th;
+        });
         AlertService alertService = new AlertService(staffRegistry, pushClient,
                 (player, msg) -> {
                     Player pl = Bukkit.getPlayer(player);
@@ -84,7 +90,8 @@ public class ChatCraftPlugin extends JavaPlugin {
                 name -> {
                     Player pl = Bukkit.getPlayerExact(name);
                     return pl != null ? pl.getName() : null;
-                });
+                },
+                pushExecutor);
         staffService.setRecentAlerts(alertService::recent);
         final AlertCommand alertCommand = new AlertCommand(alertService);
         if (getCommand("report") != null) {
@@ -145,6 +152,7 @@ public class ChatCraftPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (pushExecutor != null) pushExecutor.shutdown();
         if (verifyChannel != null) {
             getServer().getMessenger().unregisterIncomingPluginChannel(this, verifyChannel);
         }

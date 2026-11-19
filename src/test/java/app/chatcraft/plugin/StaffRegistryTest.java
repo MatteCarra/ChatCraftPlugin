@@ -145,4 +145,27 @@ public class StaffRegistryTest {
         assertEquals("Steve", all.get(0).name);
         assertEquals("k1", all.get(0).pushKey);
     }
+
+    @Test
+    public void reEnrollingTheSamePhoneReplacesItsDeviceInsteadOfUsingTheLimit() throws Exception {
+        StaffRegistry r = registry();
+        UUID p = UUID.randomUUID();
+        String first = r.add(p, "Steve", new StaffRegistry.DeviceInfo("android", "same-token", null, dev("k1").pushKey)).get();
+        for (int i = 0; i < 5; i++) {
+            assertTrue(r.add(p, "Steve", new StaffRegistry.DeviceInfo("android", "same-token", null, dev("k" + i).pushKey)).isPresent());
+        }
+        assertEquals(1, r.devicesOf(p).size());
+        assertNotEquals(first, r.devicesOf(p).get(0).deviceId);
+    }
+
+    @Test
+    public void aBlankTokenNeverOverwritesTheStoredOneButStillRefreshesLastSeen() throws Exception {
+        StaffRegistry r = registry();
+        UUID p = UUID.randomUUID();
+        String d = r.add(p, "Steve", new StaffRegistry.DeviceInfo("android", "good", null, dev("k1").pushKey)).get();
+        r.updateToken(p, d, "", Instant.ofEpochSecond(4_000_000_000L));
+        r.updateToken(p, d, null, Instant.ofEpochSecond(4_000_000_000L));
+        assertEquals("good", r.devicesOf(p).get(0).pushToken);
+        assertEquals(4_000_000_000L, r.devicesOf(p).get(0).lastSeen);
+    }
 }

@@ -10,6 +10,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Executor;
 import java.util.regex.Pattern;
 
 /**
@@ -57,14 +58,28 @@ public class AlertService {
     private final Clock clock;
     private final PermissionCheck perms;
     private final NameResolver names;
+    private final Executor pushExecutor;
     private final SecureRandom random = new SecureRandom();
 
     private final List<Alert> alerts = new ArrayList<>();
     private final Map<UUID, Long> lastReportAt = new HashMap<>();
 
+    /** Pushes are sent inline (tests, or a caller that already runs off the server thread). */
     public AlertService(StaffRegistry registry, PushClient push, ChannelMessenger messenger, ServerFacts facts,
                         Addresses.Address address, StaffConfig staffConfig, Clock clock,
                         PermissionCheck perms, NameResolver names) {
+        this(registry, push, messenger, facts, address, staffConfig, clock, perms, names, Runnable::run);
+    }
+
+    /**
+     * [pushExecutor] runs the push HTTP calls: they block for seconds when the relay is slow, so the
+     * plugin passes a single background thread (one thread keeps the alerts ordered). Everything that
+     * touches Bukkit (permissions, in-session messages, the target snapshot) stays on the caller's thread.
+     */
+    public AlertService(StaffRegistry registry, PushClient push, ChannelMessenger messenger, ServerFacts facts,
+                        Addresses.Address address, StaffConfig staffConfig, Clock clock,
+                        PermissionCheck perms, NameResolver names, Executor pushExecutor) {
+        this.pushExecutor = pushExecutor;
         this.registry = registry;
         this.push = push;
         this.messenger = messenger;
@@ -138,15 +153,27 @@ public class AlertService {
         plaintext.addProperty("host", address.host);
         plaintext.addProperty("port", address.port);
         plaintext.addProperty("ts", a.ts);
+        // the whole alert travels inside the ciphertext so the app's stored copy is complete (actions need from/target)
+        plaintext.addProperty("source", a.source);
+        plaintext.addProperty("from", a.from);
+        plaintext.addProperty("target", a.target);
+        plaintext.addProperty("text", a.text);
         List<PushClient.PushTarget> targets = new ArrayList<>();
         for (StaffRegistry.Device d : registry.all()) {
             targets.add(new PushClient.PushTarget(d.deviceId, d.platform, d.pushToken, d.apnsEnv, d.pushKey));
         }
+        final boolean report = "report".equals(a.source);
         try {
-            push.send(targets, plaintext);
-        } catch (Exception e) {
-            // fan-out must never throw or block; in-session delivery already happened
-            System.err.println("[ChatCraft] push fan-out failed: " + e.getMessage());
+            pushExecutor.execute(() -> {
+                try {
+                    push.send(targets, plaintext, report);
+                } catch (Exception e) {
+                    // fan-out must never throw or block; in-session delivery already happened
+                    System.err.println("[ChatCraft] push fan-out failed: " + e.getMessage());
+                }
+            });
+        } catch (RuntimeException e) { // executor shut down (plugin disabling)
+            System.err.println("[ChatCraft] push fan-out skipped: " + e.getMessage());
         }
     }
 

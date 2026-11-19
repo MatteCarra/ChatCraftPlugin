@@ -37,7 +37,8 @@ public class PushClient {
     public static final String DEFAULT_BASE_URL = "https://relay.chatcraft.app";
 
     private static final int MAX_ITEMS_PER_REQUEST = 20; // the relay's cap
-    private static final int MAX_PUSHES_PER_HOUR = 100;   // plugin-side budget, fan-out counted
+    private static final int MAX_PUSHES_PER_HOUR = 100;
+    static final int MAX_REPORT_PUSHES_PER_HOUR = 60;   // plugin-side budget, fan-out counted
     private static final long HOUR_MS = 3_600_000L;
     private static final int CONNECT_TIMEOUT_MS = 10_000;
     private static final int READ_TIMEOUT_MS = 10_000;
@@ -91,6 +92,7 @@ public class PushClient {
 
     private long windowStart = -1;
     private int windowCount = 0;
+    private int reportCount = 0;
     private boolean sslWarned = false;
 
     public PushClient(PushTransport transport, PushKeyStore keys, Clock clock) {
@@ -111,16 +113,26 @@ public class PushClient {
      * transport/limit failures; returns what was sent and what was dropped.
      */
     public synchronized PushResult send(List<PushTarget> devices, JsonObject payload) {
+        return send(devices, payload, false);
+    }
+
+    /**
+     * [report] pushes (players' /report) may use at most {@link #MAX_REPORT_PUSHES_PER_HOUR} of the hourly
+     * budget, so console alerts always have room. A batch that only partly fits is sent in part, not dropped whole.
+     */
+    public synchronized PushResult send(List<PushTarget> devices, JsonObject payload, boolean report) {
         int sent = 0;
         int dropped = 0;
         for (int from = 0; from < devices.size(); from += MAX_ITEMS_PER_REQUEST) {
             List<PushTarget> batch = devices.subList(from, Math.min(from + MAX_ITEMS_PER_REQUEST, devices.size()));
-            if (!budgetAllows(batch.size())) {
-                dropped += batch.size();
+            int allowed = admit(batch.size(), report);
+            if (allowed < batch.size()) {
+                dropped += batch.size() - allowed;
                 logger.warning("[ChatCraft] push budget of " + MAX_PUSHES_PER_HOUR + "/hour reached, dropping "
-                        + batch.size() + " push(es) (in-session delivery is unaffected)");
-                continue;
+                        + (batch.size() - allowed) + " push(es) (in-session delivery is unaffected)");
             }
+            if (allowed == 0) continue;
+            batch = batch.subList(0, allowed);
             try {
                 sent += postBatch(batch, payload);
             } catch (SSLHandshakeException e) {
@@ -139,17 +151,20 @@ public class PushClient {
         return new PushResult(sent, dropped);
     }
 
-    private boolean budgetAllows(int n) {
+    /** How many of [n] pushes the hourly budget admits (fixed window); commits that many. */
+    private int admit(int n, boolean report) {
         long now = clock.millis();
         if (windowStart < 0 || now - windowStart >= HOUR_MS) {
             windowStart = now;
             windowCount = 0;
+            reportCount = 0;
         }
-        if (windowCount + n > MAX_PUSHES_PER_HOUR) {
-            return false;
-        }
-        windowCount += n;
-        return true;
+        int room = MAX_PUSHES_PER_HOUR - windowCount;
+        if (report) room = Math.min(room, MAX_REPORT_PUSHES_PER_HOUR - reportCount);
+        int allowed = Math.max(0, Math.min(n, room));
+        windowCount += allowed;
+        if (report) reportCount += allowed;
+        return allowed;
     }
 
     private int postBatch(List<PushTarget> batch, JsonObject payload) throws IOException {

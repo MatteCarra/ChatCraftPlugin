@@ -142,4 +142,26 @@ public class PushClientTest {
         client.send(devices(2), new JsonObject());
         assertEquals(2, t.bodies.size()); // both attempts made, nothing thrown
     }
+
+    @Test
+    public void aBatchThatOnlyPartlyFitsIsSentInPartNotDroppedWhole() throws Exception {
+        RecordingTransport t = new RecordingTransport();
+        PushClient client = new PushClient(t, keyStore(), Clock.systemUTC());
+        assertEquals(85, client.send(devices(85), new JsonObject()).sent);
+        PushClient.PushResult r = client.send(devices(20), new JsonObject()); // 15 left
+        assertEquals(15, r.sent);
+        assertEquals(5, r.dropped);
+    }
+
+    @Test
+    public void reportPushesStopAtSixtyAndConsoleAlertsKeepTheRest() throws Exception {
+        RecordingTransport t = new RecordingTransport();
+        PushClient client = new PushClient(t, keyStore(), Clock.systemUTC());
+        PushClient.PushResult flood = client.send(devices(80), new JsonObject(), true);
+        assertEquals(60, flood.sent);
+        assertEquals(20, flood.dropped);
+        assertEquals(0, client.send(devices(1), new JsonObject(), true).sent); // reports stay capped
+        assertEquals(40, client.send(devices(40), new JsonObject(), false).sent); // console still has its 40
+        assertEquals(0, client.send(devices(1), new JsonObject(), false).sent); // the 101st is dropped
+    }
 }

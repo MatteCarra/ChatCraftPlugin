@@ -143,7 +143,7 @@ public class StaffService {
     }
 
     /**
-     * Handles {@code hello}: updates the device's push token and lastSeen, or removes the
+     * Handles {@code hello}: refreshes lastSeen and, when a non-empty token is given, the push token; or removes the
      * player's devices when the permission is gone. A hello naming another player's
      * deviceId changes nothing.
      */
@@ -156,7 +156,7 @@ public class StaffService {
                 ? message.get("deviceId").getAsString() : null;
         String pushToken = message.has("pushToken") && message.get("pushToken").isJsonPrimitive()
                 ? message.get("pushToken").getAsString() : null;
-        if (deviceId == null || pushToken == null) return;
+        if (deviceId == null) return;
         registry.updateToken(sender, deviceId, pushToken, clock.instant());
     }
 

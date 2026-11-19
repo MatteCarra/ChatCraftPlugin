@@ -199,14 +199,14 @@ public class AlertServiceTest {
         }
         // in-session: 30 messages per raise = 120, all delivered
         assertEquals(120, messenger.messages.size());
-        // pushes: 4 raises x 30 devices = 120 wanted, budget 100/hour -> exactly 100 items sent, excess dropped
+        // pushes: 4 raises x 30 devices = 120 wanted; reports may use 60 of the 100/hour (console alerts keep the rest)
         int pushedItems = 0;
         for (String b : transport.bodies) {
             pushedItems += new com.google.gson.JsonParser().parse(
                     new com.google.gson.JsonParser().parse(b).getAsJsonObject().get("itemsJson").getAsString())
                     .getAsJsonArray().size();
         }
-        assertEquals(100, pushedItems);
+        assertEquals(60, pushedItems);
     }
 
     @Test
@@ -255,5 +255,34 @@ public class AlertServiceTest {
         assertEquals(1, s.recent().size());
         assertEquals("console", s.recent().get(0).source);
         assertEquals("", s.recent().get(0).target);
+    }
+
+    @Test
+    public void pushesRunOnTheExecutorNotInlineAndInSessionMessagesStayInline() {
+        final List<Runnable> queued = new ArrayList<>();
+        AlertService s = new AlertService(registry, push, messenger, new TestFacts(),
+                new Addresses.Address(HOST, PORT), staffConfig, clock, perms, names, queued::add);
+        enroll("Steve", true);
+        s.raise(s.create("console", "console", "restart", ""));
+        assertEquals(1, messenger.players.size()); // in-session delivery already happened
+        assertTrue("the HTTP push must not run inline", transport.bodies.isEmpty());
+        assertEquals(1, queued.size());
+        queued.get(0).run();
+        assertEquals(1, transport.bodies.size());
+    }
+
+    @Test
+    public void thePushCarriesTheFullAlertInsideTheCiphertext() throws Exception {
+        enroll("Steve", true);
+        service.tryReport(UUID.randomUUID(), "Alex", "griefing the spawn", "Reporter");
+        com.google.gson.JsonObject req = new com.google.gson.JsonParser().parse(transport.bodies.get(0)).getAsJsonObject();
+        com.google.gson.JsonObject item = new com.google.gson.JsonParser().parse(req.get("itemsJson").getAsString()).getAsJsonArray().get(0).getAsJsonObject();
+        StaffRegistry.Device dev = registry.all().get(0);
+        com.google.gson.JsonObject plain = PushCrypto.decrypt(dev.pushKey, dev.deviceId,
+                new com.google.gson.JsonParser().parse(item.get("payload").getAsString()).getAsJsonObject());
+        assertEquals("report", plain.get("source").getAsString());
+        assertEquals("Reporter", plain.get("from").getAsString());
+        assertEquals("Alex", plain.get("target").getAsString());
+        assertEquals("griefing the spawn", plain.get("text").getAsString());
     }
 }

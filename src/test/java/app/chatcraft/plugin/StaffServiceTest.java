@@ -55,7 +55,7 @@ public class StaffServiceTest {
         m.addProperty("token", token);
         m.addProperty("deviceName", "Pixel 8");
         m.addProperty("platform", "android");
-        m.addProperty("pushToken", "fcm-token-1");
+        m.addProperty("pushToken", "fcm-" + pushKey); // one token per phone: the same token re-enrolling replaces the device
         m.add("apnsEnv", null);
         m.addProperty("pushKey", pushKey);
         return m;
@@ -230,5 +230,19 @@ public class StaffServiceTest {
         assertEquals("kick", info.getAsJsonArray("templates").get(0).getAsJsonObject().get("id").getAsString());
         assertEquals(1, info.getAsJsonArray("alerts").size());
         assertEquals("r", info.getAsJsonArray("alerts").get(0).getAsJsonObject().get("aid").getAsString());
+    }
+
+    @Test
+    public void helloWithABlankTokenKeepsTheStoredTokenAndRefreshesLastSeen() {
+        UUID p = UUID.randomUUID();
+        String d = registry.add(p, "Steve", new StaffRegistry.DeviceInfo("android", "good", null, "k")).get();
+        clock.now = T0.plusSeconds(3600);
+        JsonObject hello = new JsonObject();
+        hello.addProperty("t", "hello");
+        hello.addProperty("deviceId", d);
+        hello.addProperty("pushToken", "");
+        service.onHello(p, true, hello);
+        assertEquals("good", registry.devicesOf(p).get(0).pushToken);
+        assertEquals(T0.plusSeconds(3600).getEpochSecond(), registry.devicesOf(p).get(0).lastSeen);
     }
 }
