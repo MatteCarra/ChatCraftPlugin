@@ -1,5 +1,7 @@
 # ChatCraft Server Plugin (owner program)
 
+> **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
+
 This Spigot/Paper plugin (1.8.8+, Java 8) gets your server **free visibility in
 the ChatCraft app's server list**. After a one-time verification, the app shows
 your server to players browsing for servers — featured placement, language
@@ -110,3 +112,24 @@ produces a single `build/libs/ChatCraft-<version>.jar` (shadow jar, no
 obfuscation). Compile target is Java 8; the Spigot API 1.8.8 is `compileOnly`
 and Gson is the one shipped inside the server jar, so the plugin bundles
 nothing extra.
+
+## Releasing
+
+Versions come from `version` in `build.gradle` (the plugin's `plugin.yml` and the
+heartbeat's `pluginVersion` follow it). To release, bump it, commit, then push a tag
+that matches it:
+
+```
+git tag v1.0.1 && git push origin v1.0.1
+```
+
+The `Release` workflow checks that the tag equals the version, runs the tests, builds
+the jar, checks that it is Java 8 bytecode, and publishes a GitHub release with
+`ChatCraft-<version>.jar` and its SHA-256. Uploading to Hangar, SpigotMC and Modrinth
+is a manual step for now; the release jar is the file to upload.
+
+## License
+
+Apache License 2.0, see `LICENSE`. The plugin talks to the ChatCraft service
+(`api.chatcraft.app`, `relay.chatcraft.app`); the service itself is not part of this
+repository.

@@ -1,5 +1,5 @@
 name: ChatCraft
-version: 1.0.0
+version: ${version}
 main: app.chatcraft.plugin.ChatCraftPlugin
 description: ChatCraft owner program plugin - free featured visibility in the ChatCraft server list after a one-time verification, plus a staff toolkit (alerts by encrypted push, action templates) for server staff.
 authors: [ChatCraft]

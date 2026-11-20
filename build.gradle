@@ -57,6 +57,13 @@ test {
     }
 }
 
+// plugin.yml takes its version from `version` above, so a release is one edit.
+processResources {
+    filesMatching('plugin.yml') {
+        expand(version: project.version)
+    }
+}
+
 // The plain jar is disabled so `build` produces exactly one artifact in
 // build/libs: the shadow jar below.
 jar {
