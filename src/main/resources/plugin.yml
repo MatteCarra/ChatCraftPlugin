@@ -5,8 +5,8 @@ description: ChatCraft owner program plugin - free featured visibility in the Ch
 authors: [ChatCraft]
 commands:
   chatcraft:
-    description: ChatCraft owner program commands. Each sub-command checks its own permission.
-    usage: /chatcraft verify [host[:port]] | /chatcraft status | /chatcraft staff [host[:port]] | /chatcraft staff remove <name> | /chatcraft alert <text>
+    description: ChatCraft owner program. Run /chatcraft help for the commands you can use.
+    usage: /<command> help
   report:
     description: Report a player to the server staff (when reports are enabled in config.yml).
     usage: /report <player> [reason]

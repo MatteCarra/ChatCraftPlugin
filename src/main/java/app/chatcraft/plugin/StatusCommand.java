@@ -1,6 +1,5 @@
 package app.chatcraft.plugin;
 
-import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -8,7 +7,7 @@ import org.bukkit.command.CommandSender;
 /**
  * {@code /chatcraft status} — prints whether this server is verified, whether it
  * is currently listed, and the last heartbeat result. Owner-facing diagnostic;
- * never prints the key or any credential.
+ * never prints the key or any credential. The permission is checked by {@link ChatCraftCommand}.
  */
 public class StatusCommand implements CommandExecutor {
 
@@ -20,41 +19,31 @@ public class StatusCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length == 0 || !args[0].equalsIgnoreCase("status")) {
-            sender.sendMessage(ChatColor.YELLOW + "Usage: /" + label + " status");
-            return true;
-        }
-        String perm = CommandAuth.required(args);
-        if (!sender.hasPermission(perm)) {
-            sender.sendMessage(ChatColor.RED + "You need the '" + perm + "' permission (granted to server operators by default).");
-            return true;
-        }
+        Msg.header(sender, "ChatCraft status");
         boolean verified = heartbeat.isVerified();
-        sender.sendMessage(ChatColor.GRAY + "ChatCraft status:");
-        sender.sendMessage(ChatColor.GRAY + "  verified: " + (verified
-                ? ChatColor.GREEN + "yes" + ChatColor.GRAY + " (credentials in plugins/ChatCraft/credentials.yml)"
-                : ChatColor.RED + "no" + ChatColor.GRAY + " - run /" + label + " verify to get listed"));
-
+        Msg.row(sender, "Verified", verified ? Msg.good("yes") : Msg.bad("no"));
         BackendClient.HeartbeatResult last = heartbeat.getLastResult();
         if (last != null) {
-            sender.sendMessage(ChatColor.GRAY + "  listed: " + (last.listed ? ChatColor.GREEN + "yes" : ChatColor.RED + "no")
-                    + ChatColor.GRAY + " (disabled=" + last.disabled + ")");
+            Msg.row(sender, "Listed in the app", last.listed ? Msg.good("yes") : Msg.bad("no")
+                    + (last.disabled ? " (disabled by ChatCraft)" : ""));
         } else {
-            sender.sendMessage(ChatColor.GRAY + "  listed: " + ChatColor.YELLOW + "unknown" + ChatColor.GRAY + " (no successful heartbeat yet)");
+            Msg.row(sender, "Listed in the app", Msg.unknown("unknown") + " (no heartbeat answer yet)");
         }
-
         if (heartbeat.getLastRunAtMillis() > 0) {
             String outcome;
             if (heartbeat.getLastError() != null) {
-                outcome = ChatColor.RED + "failed (" + heartbeat.getLastError() + ")";
+                outcome = Msg.bad("failed") + " (" + heartbeat.getLastError() + ")";
             } else if (last != null) {
-                outcome = ChatColor.GREEN + "ok (listed=" + last.listed + ", disabled=" + last.disabled + ")";
+                outcome = Msg.good("ok");
             } else {
-                outcome = ChatColor.GRAY + "no heartbeat sent (not verified)";
+                outcome = "skipped (not verified)";
             }
-            sender.sendMessage(ChatColor.GRAY + "  last heartbeat: " + outcome);
+            Msg.row(sender, "Last heartbeat", outcome);
         } else {
-            sender.sendMessage(ChatColor.GRAY + "  last heartbeat: " + ChatColor.YELLOW + "never sent");
+            Msg.row(sender, "Last heartbeat", Msg.unknown("not sent yet"));
+        }
+        if (!verified) {
+            Msg.warn(sender, "Run /" + label + " verify to get this server listed in the ChatCraft app.");
         }
         return true;
     }

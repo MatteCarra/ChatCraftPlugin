@@ -1,6 +1,5 @@
 package app.chatcraft.plugin;
 
-import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -22,11 +21,11 @@ public class ReportCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player)) {
-            sender.sendMessage(ChatColor.RED + "Only players can use /" + label + ".");
+            Msg.error(sender, "Only players can use /" + label + ".");
             return true;
         }
         if (args.length < 1) {
-            sender.sendMessage(ChatColor.YELLOW + "Usage: /" + label + " <player> [reason]");
+            Msg.warn(sender, "Usage: /" + label + " <player> [reason]");
             return true;
         }
         String target = args[0];
@@ -38,16 +37,16 @@ public class ReportCommand implements CommandExecutor {
         Player p = (Player) sender;
         switch (alerts.tryReport(p.getUniqueId(), target, reason.toString(), p.getName())) {
             case ACCEPTED:
-                sender.sendMessage(ChatColor.GREEN + "Reported " + target + ". The server staff have been alerted.");
+                Msg.ok(sender, "Thanks, " + target + " has been reported. The server staff have been alerted.");
                 break;
             case DISABLED:
-                sender.sendMessage(ChatColor.RED + "Reports are disabled on this server.");
+                Msg.error(sender, "Reports are turned off on this server.");
                 break;
             case COOLDOWN:
-                sender.sendMessage(ChatColor.RED + "Please wait before reporting again.");
+                Msg.warn(sender, "Please wait a moment before sending another report.");
                 break;
             case BAD_NAME:
-                sender.sendMessage(ChatColor.RED + "Unknown player '" + target + "'.");
+                Msg.error(sender, "'" + target + "' is not a valid player name.");
                 break;
         }
         return true;

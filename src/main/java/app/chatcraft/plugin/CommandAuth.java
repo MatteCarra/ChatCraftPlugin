@@ -18,7 +18,7 @@ public final class CommandAuth {
         if (args.length == 0) return STAFF;
         String sub = args[0].toLowerCase();
         if (sub.equals("staff")) {
-            return (args.length >= 2 && args[1].equalsIgnoreCase("remove")) ? ADMIN : STAFF;
+            return (args.length >= 2 && (args[1].equalsIgnoreCase("remove") || args[1].equalsIgnoreCase("list"))) ? ADMIN : STAFF;
         }
         // verify, status, alert and anything unknown: admin
         return ADMIN;

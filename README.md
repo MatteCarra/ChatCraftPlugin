@@ -61,9 +61,11 @@ keep the plugin enabled.
 
 | Command | Permission | What it does |
 |---|---|---|
+| `/chatcraft` or `/chatcraft help` | everyone | Lists only the commands the sender may use (click one to type it), with a hint when the server is not verified yet |
 | `/chatcraft verify [host[:port]]` | `chatcraft.admin` (ops by default) | Starts verification; prints the link to open in the ChatCraft app |
 | `/chatcraft status` | `chatcraft.admin` (ops by default) | Shows verified/listed state and the last heartbeat result |
 | `/chatcraft staff [host[:port]]` | `chatcraft.staff` (ops by default) | Prints the single-use enrolment link (15 min) for a staff phone |
+| `/chatcraft staff list` | `chatcraft.admin` (ops by default) | Lists the enrolled staff phones by name, platform and last seen |
 | `/chatcraft staff remove <name>` | `chatcraft.admin` (ops by default) | Removes a staff member's enrolled devices by name |
 | `/chatcraft alert <text>` | `chatcraft.admin` (ops by default) | Raises a console alert to all enrolled staff devices |
 | `/report <player> [reason]` | any player, when `reports: true` | Raises a report alert (rate-limited by `report-cooldown-seconds`) |

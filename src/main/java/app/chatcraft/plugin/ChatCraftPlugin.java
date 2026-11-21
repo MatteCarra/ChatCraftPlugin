@@ -101,23 +101,20 @@ public class ChatCraftPlugin extends JavaPlugin {
         final VerifyCommand verifyCommand = new VerifyCommand(this, pluginConfig, verificationService);
         final StatusCommand statusCommand = new StatusCommand(heartbeatTask);
         if (getCommand("chatcraft") != null) {
-            getCommand("chatcraft").setExecutor(new CommandExecutor() {
-                @Override
-                public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-                    if (args.length > 0 && args[0].equalsIgnoreCase("status")) {
-                        return statusCommand.onCommand(sender, command, label, args);
-                    }
-                    if (args.length > 0 && args[0].equalsIgnoreCase("staff")) {
-                        return staffCommand.onCommand(sender, command, label, args);
-                    }
-                    if (args.length > 0 && args[0].equalsIgnoreCase("alert")) {
-                        return alertCommand.onCommand(sender, command, label, args);
-                    }
-                    return verifyCommand.onCommand(sender, command, label, args);
-                }
-            });
+            ChatCraftCommand router = new ChatCraftCommand(getDescription().getVersion(),
+                    staffConfig::reportsEnabled, heartbeatTask::isVerified,
+                    () -> {
+                        java.util.List<String> names = new java.util.ArrayList<>();
+                        for (StaffRegistry.Device d : staffRegistry.all()) {
+                            if (d.name != null && !names.contains(d.name)) names.add(d.name);
+                        }
+                        return names;
+                    },
+                    verifyCommand, statusCommand, staffCommand, alertCommand);
+            getCommand("chatcraft").setExecutor(router);
+            getCommand("chatcraft").setTabCompleter(router);
         } else {
-            getLogger().severe("command 'chatcraft' missing from plugin.yml - /chatcraft verify and /chatcraft status will not work");
+            getLogger().severe("command 'chatcraft' missing from plugin.yml - /chatcraft will not work");
         }
 
         verifyChannel = VerifyChannelListener.channelNameFor(Bukkit.getBukkitVersion());

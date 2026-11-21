@@ -123,12 +123,15 @@ public class StaffRegistry {
     }
 
     /** Removes all devices of the player with this stored name (case-insensitive; never a Mojang lookup). */
-    public synchronized void removeByName(String name) {
-        boolean changed = false;
+    public synchronized int removeByName(String name) {
+        int removed = 0;
         for (Map.Entry<UUID, List<Device>> e : byPlayer.entrySet()) {
-            if (e.getValue().removeIf(d -> d.name != null && d.name.equalsIgnoreCase(name))) changed = true;
+            int before = e.getValue().size();
+            e.getValue().removeIf(d -> d.name != null && d.name.equalsIgnoreCase(name));
+            removed += before - e.getValue().size();
         }
-        if (changed) save();
+        if (removed > 0) save();
+        return removed;
     }
 
     /** Drops devices not seen for [STALE_AFTER_SECONDS]. */

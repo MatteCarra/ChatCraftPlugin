@@ -1,7 +1,6 @@
 package app.chatcraft.plugin;
 
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -34,17 +33,8 @@ public class VerifyCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(final CommandSender sender, Command command, String label, String[] args) {
-        if (args.length == 0 || !args[0].equalsIgnoreCase("verify")) {
-            sender.sendMessage(ChatColor.YELLOW + "Usage: /" + label + " verify [host[:port]]");
-            return true;
-        }
-        String perm = CommandAuth.required(args);
-        if (!sender.hasPermission(perm)) {
-            sender.sendMessage(ChatColor.RED + "You need the '" + perm + "' permission (granted to server operators by default).");
-            return true;
-        }
         if (!(sender instanceof Player)) {
-            sender.sendMessage(ChatColor.RED + "Run this command in-game as the server operator (the verification is bound to your player UUID).");
+            Msg.error(sender, "Run /" + label + " verify in-game as the server operator: the verification is tied to your player account.");
             return true;
         }
         final Addresses.Address address;
@@ -52,19 +42,19 @@ public class VerifyCommand implements CommandExecutor {
             try {
                 address = Addresses.parse(args[1]);
             } catch (IllegalArgumentException e) {
-                sender.sendMessage(ChatColor.RED + "Invalid address '" + args[1] + "': " + e.getMessage());
+                Msg.error(sender, "'" + args[1] + "' is not a valid address (" + e.getMessage() + "). Use host or host:port.");
                 return true;
             }
         } else {
             address = config.getAddress();
             if (address == null) {
-                sender.sendMessage(ChatColor.YELLOW + "No address configured. Set 'address: host[:port]' in plugins/ChatCraft/config.yml"
-                        + " or run /" + label + " verify host[:port].");
+                Msg.warn(sender, "This server's address is not set. Add 'address: host[:port]' to plugins/ChatCraft/config.yml,");
+                Msg.detail(sender, "or run /" + label + " verify host[:port].");
                 return true;
             }
         }
         final Player player = (Player) sender;
-        sender.sendMessage(ChatColor.GRAY + "Requesting a verification link from ChatCraft...");
+        Msg.info(sender, "Requesting a verification link...");
         Bukkit.getScheduler().runTaskAsynchronously(plugin, new Runnable() {
             @Override
             public void run() {
@@ -73,15 +63,16 @@ public class VerifyCommand implements CommandExecutor {
                     Bukkit.getScheduler().runTask(plugin, new Runnable() {
                         @Override
                         public void run() {
-                            sender.sendMessage(ChatColor.GREEN + "Open this link on your phone with the ChatCraft app to verify this server:");
-                            sender.sendMessage(ChatColor.GREEN + link);
+                            Msg.ok(sender, "Open this link on your phone with the ChatCraft app to verify this server:");
+                            Msg.link(sender, link);
+                            Msg.detail(sender, "Once the app confirms it, /" + label + " status shows the server as verified.");
                         }
                     });
                 } catch (final IOException e) {
                     Bukkit.getScheduler().runTask(plugin, new Runnable() {
                         @Override
                         public void run() {
-                            sender.sendMessage(ChatColor.RED + "Could not start verification: " + describe(e));
+                            Msg.error(sender, "Could not start the verification: " + describe(e) + ".");
                         }
                     });
                 }

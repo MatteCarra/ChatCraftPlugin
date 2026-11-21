@@ -1,6 +1,5 @@
 package app.chatcraft.plugin;
 
-import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -20,13 +19,9 @@ public class AlertCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        String perm = CommandAuth.required(args);
-        if (!sender.hasPermission(perm)) {
-            sender.sendMessage(ChatColor.RED + "You need the '" + perm + "' permission.");
-            return true;
-        }
         if (args.length < 2) {
-            sender.sendMessage(ChatColor.YELLOW + "Usage: /" + label + " alert <text>");
+            Msg.warn(sender, "Usage: /" + label + " alert <text>");
+            Msg.detail(sender, "Sends the text to every phone enrolled with /" + label + " staff.");
             return true;
         }
         StringBuilder text = new StringBuilder();
@@ -36,7 +31,7 @@ public class AlertCommand implements CommandExecutor {
         }
         Alert a = alerts.create("console", sender.getName(), text.toString(), "");
         alerts.raise(a);
-        sender.sendMessage(ChatColor.GREEN + "Alert sent to enrolled staff devices.");
+        Msg.ok(sender, "Alert sent to the enrolled staff phones.");
         return true;
     }
 }
