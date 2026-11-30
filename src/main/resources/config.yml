@@ -40,3 +40,20 @@ report-cooldown-seconds: 30
 #     target: alert
 #     confirm: true
 staff-actions: []
+
+# Server notifications: players subscribe in the ChatCraft app and get your messages on
+# their phone. Off unless enabled here. Public topics are public: anyone with the link can
+# subscribe and read them, so set `permission` to restrict who can, and use staff alerts
+# for anything confidential. credentials.yml then also holds the notify secret.
+#
+# notifications:
+#   enabled: true
+#   topics:                 # at most 10
+#     - id: events          # [a-z0-9-]{1,24}
+#       name: "Events"      # at most 40 characters, shown to players
+#       description: "When a server event starts"   # at most 100 characters
+#       max-per-day: 3      # the backend caps this at its own ceiling
+#       listed: true        # optional, default true: false hides it from /chatcraft subscribe (its public link still works)
+#       permission: ""      # optional: a permission node makes the topic restricted (below)
+#   personal: true          # allow notifyPlayer and /chatcraft notify player
+#   skip-if-online: true    # personal notifications are not pushed while the player is online on this server

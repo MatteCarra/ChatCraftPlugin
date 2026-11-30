@@ -71,6 +71,16 @@ public class HeartbeatTaskTest {
         public Credentials load() {
             return saved;
         }
+
+        @Override
+        public byte[] loadNotifySecret() {
+            return null;
+        }
+
+        @Override
+        public void saveNotifySecret(byte[] secret) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     /** Fixed ServerFacts for the tests. */

@@ -104,6 +104,16 @@ public class VerificationServiceTest {
         public CredentialStore.Credentials load() {
             return saved;
         }
+
+        @Override
+        public byte[] loadNotifySecret() {
+            return null;
+        }
+
+        @Override
+        public void saveNotifySecret(byte[] secret) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     private static final Instant T0 = Instant.ofEpochSecond(1_700_000_000L);

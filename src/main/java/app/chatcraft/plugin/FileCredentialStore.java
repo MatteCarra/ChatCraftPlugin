@@ -13,9 +13,10 @@ import java.util.logging.Logger;
 
 /**
  * {@link CredentialStore} backed by {@code plugins/ChatCraft/credentials.yml}.
- * The file holds exactly two scalar fields ({@code affiliationId}, {@code key});
- * the key is written as a double-quoted YAML scalar so special characters
- * survive the round trip. After every write the file is chmod'ed to
+ * The file holds three scalar fields, each optional: {@code affiliationId} and
+ * {@code key} (written as a double-quoted YAML scalar so special characters
+ * survive the round trip), and {@code notify-secret} (base64url). Saving one
+ * side keeps the other. After every write the file is chmod'ed to
  * {@code rw-------} (owner = the server user) on POSIX filesystems; on
  * filesystems without POSIX permissions the write still happens and a warning
  * is logged once per save.
@@ -38,16 +39,75 @@ public class FileCredentialStore implements CredentialStore {
         return file;
     }
 
+    /** The fields as read from the file; absent or unusable ones are null. */
+    private static final class Fields {
+        Integer affiliationId;
+        String key;
+        /** Unparsed, so that rewriting the file never loses a value we cannot read. */
+        String notifySecret;
+    }
+
     @Override
     public synchronized void save(int affiliationId, String key) throws IOException {
+        Fields fields = read();
+        fields.affiliationId = affiliationId;
+        fields.key = key;
+        write(fields);
+    }
+
+    @Override
+    public synchronized void saveNotifySecret(byte[] secret) throws IOException {
+        if (secret.length != NOTIFY_SECRET_LENGTH) {
+            throw new IllegalArgumentException("the notify secret must be " + NOTIFY_SECRET_LENGTH + " bytes");
+        }
+        Fields fields = read();
+        fields.notifySecret = NotifyKeys.b64url(secret);
+        write(fields);
+    }
+
+    @Override
+    public synchronized Credentials load() throws IOException {
+        Fields fields = read();
+        if (fields.affiliationId == null || fields.key == null) {
+            return null;
+        }
+        return new Credentials(fields.affiliationId, fields.key);
+    }
+
+    @Override
+    public synchronized byte[] loadNotifySecret() throws IOException {
+        String value = read().notifySecret;
+        if (value == null) {
+            return null;
+        }
+        byte[] secret = null;
+        try {
+            secret = NotifyKeys.fromB64url(value.startsWith("\"") ? yamlUnquote(value) : value);
+        } catch (IllegalArgumentException ignored) {
+            // reported below, without the value
+        }
+        if (secret == null || secret.length != NOTIFY_SECRET_LENGTH) {
+            throw new IOException("notify-secret in " + file + " is damaged");
+        }
+        return secret;
+    }
+
+    private void write(Fields fields) throws IOException {
         File parent = file.getAbsoluteFile().getParentFile();
         if (parent != null && !parent.exists() && !parent.mkdirs()) {
             throw new IOException("cannot create " + parent);
         }
         StringBuilder sb = new StringBuilder();
         sb.append("# ChatCraft owner-program credentials - bearer secret, server user only.\n");
-        sb.append("affiliationId: ").append(affiliationId).append('\n');
-        sb.append("key: ").append(yamlQuote(key)).append('\n');
+        if (fields.affiliationId != null) {
+            sb.append("affiliationId: ").append(fields.affiliationId).append('\n');
+        }
+        if (fields.key != null) {
+            sb.append("key: ").append(yamlQuote(fields.key)).append('\n');
+        }
+        if (fields.notifySecret != null) {
+            sb.append("notify-secret: ").append(fields.notifySecret).append('\n');
+        }
         byte[] bytes = sb.toString().getBytes(StandardCharsets.UTF_8);
         // Write to a temp file, restrict it, then move atomically so a crash
         // can never leave a world-readable or half-written credentials file.
@@ -63,14 +123,12 @@ public class FileCredentialStore implements CredentialStore {
         restrictToOwner(file.toPath());
     }
 
-    @Override
-    public synchronized Credentials load() throws IOException {
+    private Fields read() throws IOException {
+        Fields fields = new Fields();
         if (!file.exists()) {
-            return null;
+            return fields;
         }
         List<String> lines = Files.readAllLines(file.toPath(), StandardCharsets.UTF_8);
-        Integer id = null;
-        String key = null;
         for (String line : lines) {
             String t = line.trim();
             if (t.isEmpty() || t.startsWith("#")) {
@@ -84,18 +142,17 @@ public class FileCredentialStore implements CredentialStore {
             String v = t.substring(colon + 1).trim();
             if ("affiliationId".equals(k)) {
                 try {
-                    id = Integer.valueOf(v);
+                    fields.affiliationId = Integer.valueOf(v);
                 } catch (NumberFormatException ignored) {
-                    // fall through: treated as missing below
+                    // fall through: treated as missing
                 }
             } else if ("key".equals(k)) {
-                key = v.startsWith("\"") ? yamlUnquote(v) : v;
+                fields.key = v.startsWith("\"") ? yamlUnquote(v) : v;
+            } else if ("notify-secret".equals(k) && !v.isEmpty()) {
+                fields.notifySecret = v;
             }
         }
-        if (id == null || key == null) {
-            return null;
-        }
-        return new Credentials(id, key);
+        return fields;
     }
 
     private void restrictToOwner(Path path) {

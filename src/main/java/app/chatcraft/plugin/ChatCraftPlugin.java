@@ -42,6 +42,14 @@ public class ChatCraftPlugin extends JavaPlugin {
                 new File(getDataFolder(), "credentials.yml"), getLogger());
         verificationService = new VerificationService(backendClient, Clock.systemUTC(), credentials);
 
+        // Before the heartbeat starts: it declares notifications only once the secret exists.
+        try {
+            NotifySecretBootstrap.ensure(credentials, pluginConfig.getNotifications());
+        } catch (java.io.IOException e) {
+            getLogger().warning("[ChatCraft] could not prepare the notify secret, check credentials.yml: "
+                    + e.getMessage());
+        }
+
         // P3: heartbeat - async once shortly after enable, then hourly; also
         // right after a successful verification (see the listener below).
         heartbeatTask = new HeartbeatTask(backendClient, credentials, pluginConfig,
