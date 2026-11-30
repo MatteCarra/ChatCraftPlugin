@@ -36,6 +36,7 @@ public class StaffJoinGuardTest {
     private TokenIssuer tokens;
     private StaffService service;
     private List<Runnable> scheduled;
+    private List<Integer> cancelledIds;
     private Plugin plugin;
 
     @Before
@@ -45,6 +46,7 @@ public class StaffJoinGuardTest {
         tokens = new TokenIssuer(clock);
         service = new StaffService(registry, new StaffConfig(new YamlConfiguration(), Logger.getLogger("t")), tokens, clock, Collections::emptyList);
         scheduled = new ArrayList<Runnable>();
+        cancelledIds = new ArrayList<Integer>();
         plugin = (Plugin) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{Plugin.class},
                 (proxy, method, args) -> { throw new UnsupportedOperationException(method.getName()); });
     }
@@ -66,7 +68,10 @@ public class StaffJoinGuardTest {
                                     throw new UnsupportedOperationException(m2.getName());
                                 });
                     }
-                    if (method.getName().equals("cancelTask")) return null;
+                    if (method.getName().equals("cancelTask")) {
+                        cancelledIds.add((Integer) args[0]);
+                        return null;
+                    }
                     throw new UnsupportedOperationException(method.getName());
                 });
     }
@@ -159,9 +164,25 @@ public class StaffJoinGuardTest {
         runLastScheduled(); // not logged in: no removal, a retry is scheduled
         assertEquals(1, registry.devicesOf(steve).size());
         assertEquals("a retry must be scheduled", 1, scheduled.size());
-        loggedIn.set(true); // player logs in, next retry runs the check
+        loggedIn.set(true); // player logs in; the first logged-in read is skipped (op may lag a tick)...
         runLastScheduled();
+        assertEquals("first logged-in read must not run the check", 1, registry.devicesOf(steve).size());
+        assertEquals("one more read must be scheduled", 1, scheduled.size());
+        runLastScheduled(); // ...and the next one runs it
         assertTrue(registry.devicesOf(steve).isEmpty());
+    }
+
+    @Test
+    public void checkStopsAfterMaxTriesWhileUnauthenticated() {
+        UUID steve = enrollOne();
+        Player p = fakePlayer(steve, new AtomicBoolean(false));
+        guard(p2 -> false).schedule(plugin, fakeScheduler(), uuid -> p, p, 100L);
+        for (int i = 0; i < StaffJoinGuard.MAX_TRIES; i++) {
+            assertEquals("retry scheduled at try " + i, 1, scheduled.size());
+            runLastScheduled();
+        }
+        assertTrue("no further retry after MAX_TRIES", scheduled.isEmpty());
+        assertEquals("devices never removed while unauthenticated", 1, registry.devicesOf(steve).size());
     }
 
     @Test
@@ -174,6 +195,7 @@ public class StaffJoinGuardTest {
         g.schedule(plugin, scheduler, uuid -> p, p, 100L);
         g.schedule(plugin, scheduler, uuid -> p, p, 100L); // rejoin: first task cancelled
         assertEquals(2, scheduled.size());
+        assertEquals("the first join's check must be cancelled", Collections.singletonList(1), cancelledIds);
         runLastScheduled(); // only the second join's check runs
         assertTrue(registry.devicesOf(steve).isEmpty());
     }

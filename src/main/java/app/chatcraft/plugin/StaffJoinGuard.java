@@ -26,7 +26,7 @@ public class StaffJoinGuard {
     /** Delay after join before the permission is first read. */
     public static final long CHECK_DELAY_TICKS = 100L; // 5 s
 
-    /** How many times the check is retried while the player is online but not logged in. */
+    /** Max number of reads while the player is online but not logged in: 1 initial read plus 11 retries (~60 s). */
     public static final int MAX_TRIES = 12;
 
     private final StaffService staffService;
@@ -60,6 +60,7 @@ public class StaffJoinGuard {
             scheduler.cancelTask(previous.getTaskId());
         }
         final int[] tries = {0};
+        final boolean[] sawUnauthenticated = {false};
         Runnable[] self = new Runnable[1];
         self[0] = new Runnable() {
             @Override
@@ -70,6 +71,7 @@ public class StaffJoinGuard {
                     return; // quit before the check: nothing to do
                 }
                 if (!loggedInOrNoHook.test(p)) {
+                    sawUnauthenticated[0] = true;
                     tries[0]++;
                     if (tries[0] < MAX_TRIES) {
                         pending.put(uuid, scheduler.runTaskLater(plugin, self[0], CHECK_DELAY_TICKS));
@@ -77,6 +79,13 @@ public class StaffJoinGuard {
                         pending.remove(uuid);
                     }
                     return; // not logged in yet: retry; never remove on an unauthenticated read
+                }
+                if (sawUnauthenticated[0]) {
+                    // The login may have just completed: op/permissions can lag the authenticated
+                    // flag by a tick. Skip this read and check once more, later.
+                    sawUnauthenticated[0] = false;
+                    pending.put(uuid, scheduler.runTaskLater(plugin, self[0], CHECK_DELAY_TICKS));
+                    return;
                 }
                 pending.remove(uuid);
                 staffService.onPermissionCheck(uuid, p.hasPermission(CommandAuth.STAFF), Instant.now());
