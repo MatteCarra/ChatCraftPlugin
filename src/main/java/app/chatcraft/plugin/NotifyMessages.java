@@ -30,6 +30,8 @@ final class NotifyMessages {
     static final String ROTATE_WARNING = "This removes every phone subscription to this server. Players must"
             + " subscribe again. Type /chatcraft notify rotate confirm to go ahead.";
     static final String ROTATE_DONE = "Notify secret replaced. Every subscription was removed.";
+    static final String OFF_NOTICE = "Phone notifications are off for this server after a second pause."
+            + " Use /chatcraft appeal <text> to ask for a review.";
 
     private static final String ARROW = " → ";
     private static final String BULLET = "• ";
@@ -38,6 +40,19 @@ final class NotifyMessages {
     private static final String JUST_FOR_YOU = "Just for you: works once, for 15 minutes.";
 
     private NotifyMessages() {
+    }
+
+    /** For the console and joining operators. */
+    static String pauseNotice(long until) {
+        return "Phone notifications are paused until " + time(until) + ": too many players reported them. They"
+                + " resume on their own with half the daily limits for 30 days. Use /chatcraft appeal <text> if you"
+                + " think this is wrong.";
+    }
+
+    /** The shorter text of the staff alert (under 200 characters). */
+    static String pauseAlert(long until) {
+        return "Phone notifications paused until " + time(until) + ": too many reports. They resume with half"
+                + " limits for 30 days. /chatcraft appeal <text> to contest.";
     }
 
     static void unknownTopic(CommandSender to, String id) {

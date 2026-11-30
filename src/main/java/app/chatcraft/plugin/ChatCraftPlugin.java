@@ -43,6 +43,7 @@ public class ChatCraftPlugin extends JavaPlugin {
     private java.util.concurrent.ExecutorService pushExecutor;
     private NotifyService notifyService;
     private NotifyApi notifyApi;
+    private String notifyChannel;
 
     @Override
     public void onEnable() {
@@ -115,6 +116,7 @@ public class ChatCraftPlugin extends JavaPlugin {
                 pushExecutor);
         staffService.setRecentAlerts(alertService::recent);
         final AlertCommand alertCommand = new AlertCommand(alertService);
+        startNotifyNotices(alertService);
         if (getCommand("report") != null) {
             getCommand("report").setExecutor(new ReportCommand(alertService));
         }
@@ -173,6 +175,13 @@ public class ChatCraftPlugin extends JavaPlugin {
         // A join refreshes lastSeen immediately; the permission-based device removal runs
         // deferred (StaffJoinGuard) — a join-tick permission read can be transiently false.
         final StaffJoinGuard joinGuard = new StaffJoinGuard(staffService, StaffJoinGuard.authMeLoggedInOrNoHook(new LoginCheck()));
+
+        // The "opened" echo of a tapped notification: incoming only, there is no answer.
+        notifyChannel = NotifyChannelListener.channelNameFor(Bukkit.getBukkitVersion());
+        getServer().getMessenger().registerIncomingPluginChannel(this, notifyChannel,
+                new NotifyChannelListener(notifyChannel, notifyService::openedMid,
+                        event -> Bukkit.getPluginManager().callEvent(event),
+                        () -> System.currentTimeMillis() / 1000, getLogger()));
         Bukkit.getPluginManager().registerEvents(new Listener() {
             @EventHandler
             public void onJoin(PlayerJoinEvent e) {
@@ -216,6 +225,22 @@ public class ChatCraftPlugin extends JavaPlugin {
         notifyService.start();
         notifyApi = new NotifyApi(notifyService, getLogger());
         Bukkit.getServicesManager().register(ChatCraftNotifications.class, notifyApi, this, ServicePriority.Normal);
+    }
+
+    /** Pause and off notices of server notifications: console, staff alert, and operators as they join. */
+    private void startNotifyNotices(AlertService alerts) {
+        final NotifyNotices notices = new NotifyNotices(new File(getDataFolder(), "notify-state.yml"),
+                () -> pluginConfig.getNotifications().enabled,
+                text -> alerts.raise(alerts.create("console", Bukkit.getConsoleSender().getName(), text, "")),
+                this::runOnMainThread, () -> System.currentTimeMillis() / 1000, getLogger());
+        // The first heartbeat runs only after onEnable has returned.
+        heartbeatTask.setNotifyListener(notices::onStatus);
+        Bukkit.getPluginManager().registerEvents(new Listener() {
+            @EventHandler
+            public void onJoin(PlayerJoinEvent e) {
+                notices.onJoin(e.getPlayer());
+            }
+        }, this);
     }
 
     private void runOnMainThread(Runnable task) {
@@ -266,6 +291,9 @@ public class ChatCraftPlugin extends JavaPlugin {
         if (pushExecutor != null) pushExecutor.shutdown();
         if (verifyChannel != null) {
             getServer().getMessenger().unregisterIncomingPluginChannel(this, verifyChannel);
+        }
+        if (notifyChannel != null) {
+            getServer().getMessenger().unregisterIncomingPluginChannel(this, notifyChannel);
         }
         if (staffChannel != null) {
             getServer().getMessenger().unregisterIncomingPluginChannel(this, staffChannel);
