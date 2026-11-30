@@ -2,6 +2,7 @@ package app.chatcraft.plugin;
 
 import app.chatcraft.plugin.api.ChatCraftNotifications;
 import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -22,6 +23,7 @@ import java.util.Collections;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
 
 /**
  * ChatCraft owner-program plugin. Stage 1: loads the config, prepares the
@@ -118,7 +120,22 @@ public class ChatCraftPlugin extends JavaPlugin {
         }
 
         final VerifyCommand verifyCommand = new VerifyCommand(this, pluginConfig, verificationService);
-        final StatusCommand statusCommand = new StatusCommand(heartbeatTask);
+        final Executor async = task -> Bukkit.getScheduler().runTaskAsynchronously(this, task);
+        final Executor mainThread = this::runOnMainThread;
+        final StatusCommand statusCommand = new StatusCommand(heartbeatTask, pluginConfig::getNotifications,
+                credentials, async, mainThread);
+
+        // Server notifications: commands, and the offers other plugins make through the API.
+        final SubscribeCommand subscribeCommand = new SubscribeCommand(notifyService,
+                pluginConfig::getNotifications, pluginConfig::getAddress, new BukkitServerFacts(this)::name,
+                heartbeatTask::isVerified, heartbeatTask::lastNotifyStatus, new LoginCheck(), mainThread,
+                getLogger());
+        notifyApi.setOfferHandler(subscribeCommand::offer);
+        final NotifyCommand notifyCommand = new NotifyCommand(notifyService, pluginConfig::getNotifications,
+                pluginConfig::getAddress, heartbeatTask::isVerified, ChatCraftPlugin::findPlayer, async, mainThread,
+                () -> System.currentTimeMillis() / 1000, getLogger());
+        final AppealCommand appealCommand = new AppealCommand(backendClient, credentials, async, mainThread,
+                getLogger());
         if (getCommand("chatcraft") != null) {
             ChatCraftCommand router = new ChatCraftCommand(getDescription().getVersion(),
                     staffConfig::reportsEnabled, heartbeatTask::isVerified,
@@ -129,7 +146,8 @@ public class ChatCraftPlugin extends JavaPlugin {
                         }
                         return names;
                     },
-                    verifyCommand, statusCommand, staffCommand, alertCommand);
+                    verifyCommand, statusCommand, staffCommand, alertCommand,
+                    pluginConfig::getNotifications, subscribeCommand, notifyCommand, appealCommand);
             getCommand("chatcraft").setExecutor(router);
             getCommand("chatcraft").setTabCompleter(router);
         } else {
@@ -154,7 +172,7 @@ public class ChatCraftPlugin extends JavaPlugin {
 
         // A join refreshes lastSeen immediately; the permission-based device removal runs
         // deferred (StaffJoinGuard) — a join-tick permission read can be transiently false.
-        final StaffJoinGuard joinGuard = new StaffJoinGuard(staffService, StaffJoinGuard.authMeLoggedInOrNoHook());
+        final StaffJoinGuard joinGuard = new StaffJoinGuard(staffService, StaffJoinGuard.authMeLoggedInOrNoHook(new LoginCheck()));
         Bukkit.getPluginManager().registerEvents(new Listener() {
             @EventHandler
             public void onJoin(PlayerJoinEvent e) {
@@ -198,6 +216,28 @@ public class ChatCraftPlugin extends JavaPlugin {
         notifyService.start();
         notifyApi = new NotifyApi(notifyService, getLogger());
         Bukkit.getServicesManager().register(ChatCraftNotifications.class, notifyApi, this, ServicePriority.Normal);
+    }
+
+    private void runOnMainThread(Runnable task) {
+        if (Bukkit.isPrimaryThread()) {
+            task.run();
+        } else if (isEnabled()) { // a disabled plugin may not schedule: the answer is dropped
+            Bukkit.getScheduler().runTask(this, task);
+        }
+    }
+
+    /** The player of that name who is online or has played here, else null. */
+    @SuppressWarnings("deprecation") // by name is what a command gets
+    private static NotifyCommand.Target findPlayer(String name) {
+        Player online = Bukkit.getPlayerExact(name);
+        if (online != null) {
+            return new NotifyCommand.Target(online.getUniqueId(), online.getName());
+        }
+        OfflinePlayer offline = Bukkit.getOfflinePlayer(name);
+        if (!offline.hasPlayedBefore()) {
+            return null;
+        }
+        return new NotifyCommand.Target(offline.getUniqueId(), offline.getName() != null ? offline.getName() : name);
     }
 
     /** {@link NotifyService.Scheduler} over Bukkit's async scheduler (20 ticks = 1 s). */

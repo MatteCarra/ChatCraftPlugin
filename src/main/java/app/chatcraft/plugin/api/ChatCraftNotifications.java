@@ -38,8 +38,9 @@ public interface ChatCraftNotifications {
     void notifyPlayerAt(UUID player, String text, Instant when, String key);
 
     /**
-     * Offers the player in chat to subscribe on their phone, to a topic id or to {@code "personal"}. Call it from
-     * the main thread.
+     * Offers the player in chat to subscribe on their phone, to a topic id or to {@code "personal"}. Nothing is shown
+     * when there is nothing to offer: a restricted topic the player may not see, or, for a player with an
+     * offline-mode UUID, a personal or restricted link before a login plugin (AuthMe) confirms the login.
      */
     void offerSubscription(Player player, String topicIdOrPersonal);
 }

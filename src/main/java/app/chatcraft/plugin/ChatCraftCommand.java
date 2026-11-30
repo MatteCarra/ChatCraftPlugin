@@ -28,9 +28,15 @@ final class ChatCraftCommand implements CommandExecutor, TabCompleter {
     private final CommandExecutor status;
     private final CommandExecutor staff;
     private final CommandExecutor alert;
+    private final Supplier<NotifyConfig> notifications;
+    private final SubscribeCommand subscribe;
+    private final CommandExecutor notify;
+    private final CommandExecutor appeal;
 
     ChatCraftCommand(String version, BooleanSupplier reportsEnabled, BooleanSupplier verified, Supplier<List<String>> staffNames,
-                     CommandExecutor verify, CommandExecutor status, CommandExecutor staff, CommandExecutor alert) {
+                     CommandExecutor verify, CommandExecutor status, CommandExecutor staff, CommandExecutor alert,
+                     Supplier<NotifyConfig> notifications, SubscribeCommand subscribe, CommandExecutor notify,
+                     CommandExecutor appeal) {
         this.version = version;
         this.reportsEnabled = reportsEnabled;
         this.verified = verified;
@@ -39,6 +45,10 @@ final class ChatCraftCommand implements CommandExecutor, TabCompleter {
         this.status = status;
         this.staff = staff;
         this.alert = alert;
+        this.notifications = notifications;
+        this.subscribe = subscribe;
+        this.notify = notify;
+        this.appeal = appeal;
     }
 
     @Override
@@ -67,12 +77,16 @@ final class ChatCraftCommand implements CommandExecutor, TabCompleter {
             case "status": return status;
             case "staff": return staff;
             case "alert": return alert;
+            case "subscribe": return subscribe;
+            case "notify": return notify;
+            case "appeal": return appeal;
             default: return null;
         }
     }
 
     private void help(CommandSender sender) {
-        List<HelpPage.Entry> shown = HelpPage.visible(HelpPage.entries(reportsEnabled.getAsBoolean()), sender::hasPermission);
+        List<HelpPage.Entry> shown = HelpPage.visible(HelpPage.entries(reportsEnabled.getAsBoolean(),
+                notifications.get().enabled), sender::hasPermission);
         Msg.header(sender, "ChatCraft " + version);
         if (shown.isEmpty()) {
             Msg.info(sender, "There is nothing here for you. Ask a server operator if you think that is wrong.");
@@ -93,7 +107,8 @@ final class ChatCraftCommand implements CommandExecutor, TabCompleter {
         List<String> options = new ArrayList<>();
         if (args.length == 1) {
             options.add("help");
-            for (String sub : new String[]{"verify", "status", "staff", "alert"}) {
+            for (String sub : new String[]{"verify", "status", "staff", "alert", "subscribe", "notify", "appeal"}) {
+                if (sub.equals("subscribe") && !notifications.get().enabled) continue;
                 if (sender.hasPermission(CommandAuth.required(new String[]{sub}))) options.add(sub);
             }
         } else if (args.length == 2 && args[0].equalsIgnoreCase("staff") && sender.hasPermission(CommandAuth.ADMIN)) {
@@ -102,8 +117,29 @@ final class ChatCraftCommand implements CommandExecutor, TabCompleter {
         } else if (args.length == 3 && args[0].equalsIgnoreCase("staff") && args[1].equalsIgnoreCase("remove")
                 && sender.hasPermission(CommandAuth.ADMIN)) {
             options.addAll(staffNames.get());
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("subscribe")
+                && sender.hasPermission(CommandAuth.SUBSCRIBE)) {
+            options.addAll(subscribe.completions(sender));
+        } else if (args.length >= 2 && args[0].equalsIgnoreCase("notify")) {
+            notifyOptions(sender, args, options);
         }
         return startingWith(options, args.length == 0 ? "" : args[args.length - 1]);
+    }
+
+    private void notifyOptions(CommandSender sender, String[] args, List<String> options) {
+        boolean notifier = sender.hasPermission(CommandAuth.NOTIFY);
+        if (args.length == 2) {
+            if (notifier) {
+                for (NotifyConfig.Topic topic : notifications.get().topics) options.add(topic.id);
+                options.add("player");
+                options.add("link");
+            }
+            if (sender.hasPermission(CommandAuth.ADMIN)) options.add("rotate");
+        } else if (args.length == 3 && args[1].equalsIgnoreCase("link") && notifier) {
+            for (NotifyConfig.Topic topic : notifications.get().topics) {
+                if (!topic.restricted()) options.add(topic.id);
+            }
+        }
     }
 
     static List<String> startingWith(List<String> options, String prefix) {
