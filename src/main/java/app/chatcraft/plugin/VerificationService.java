@@ -14,9 +14,9 @@ import java.util.UUID;
  *   <li>The operator opens the returned link on the phone with the ChatCraft
  *       app; the app relays the token to this server over the plugin message
  *       channel ({@code chatcraft:verify} on 1.13+, {@code CC|Verify} below),
- *       which arrives as {@link #onChannelMessage(UUID, boolean, byte[])}.</li>
- *   <li>When the token is known, unexpired, and comes from the same operator
- *       (who must be op), the plugin calls {@code seen} once; the backend
+ *       which arrives as {@link #onChannelMessage(UUID, byte[])}.</li>
+ *   <li>When the token is known, unexpired, and comes from the same operator,
+ *       the plugin calls {@code seen} once; the backend
  *       answers with the affiliation credentials, which are stored in
  *       {@code plugins/ChatCraft/credentials.yml}.</li>
  * </ol>
@@ -57,12 +57,16 @@ public class VerificationService {
     /**
      * Handles an app-to-plugin channel message whose payload is the token as
      * UTF-8 bytes. Returns true only when the token is the pending one, it has
-     * not expired, the sender is the remembered operator and is op, and the
-     * backend's {@code seen} call succeeded — in which case the affiliation
-     * credentials are stored. Never calls {@code seen} for a wrong sender,
-     * non-op, unknown or expired token.
+     * not expired, the sender is the remembered operator, and the backend's
+     * {@code seen} call succeeded — in which case the affiliation credentials
+     * are stored. Never calls {@code seen} for a wrong sender, unknown or
+     * expired token. The op requirement is enforced where it is reliable: the
+     * {@code /chatcraft verify} command needs {@code chatcraft.admin} (default:
+     * op), and the backend binds the token to the operator UUID and answers 403
+     * from {@code seen} for any other sender — a freshly joined player's
+     * {@code isOp()} can still be false at message time (offline mode, AuthMe).
      */
-    public synchronized boolean onChannelMessage(UUID sender, boolean senderIsOp, byte[] payload) {
+    public synchronized boolean onChannelMessage(UUID sender, byte[] payload) {
         if (sender == null || payload == null || payload.length == 0) {
             return false;
         }
@@ -71,8 +75,8 @@ public class VerificationService {
         if (p == null || !p.token.equals(token)) {
             return false; // unknown token (or no verification running)
         }
-        if (!senderIsOp || !sender.equals(p.operator)) {
-            return false; // only the operator who started the verification, and only as op
+        if (!sender.equals(p.operator)) {
+            return false; // only the operator who started the verification
         }
         if (clock.millis() / 1000L >= p.expiresAt) {
             pending = null; // token is dead server-side too (409); drop it
