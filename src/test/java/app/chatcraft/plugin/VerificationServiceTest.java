@@ -21,6 +21,27 @@ public class VerificationServiceTest {
 
     /** BackendClient fake: records calls, returns programmed results/errors. */
     private static class FakeBackend implements BackendClient {
+        @Override
+        public PersonalLinkResult personalLink(int id, String key, String playerRef, String topicRef) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public SendResult send(int id, String key, String kind, String ref, String idempotencyKey,
+                               com.google.gson.JsonObject envelope) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void rotate(int id, String key) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void appeal(int id, String key, String text) {
+            throw new UnsupportedOperationException();
+        }
+
         RegisterResult registerResult;
         IOException registerError;
         SeenResult seenResult;

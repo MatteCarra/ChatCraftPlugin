@@ -53,7 +53,8 @@ public class ChatCraftPlugin extends JavaPlugin {
         // P3: heartbeat - async once shortly after enable, then hourly; also
         // right after a successful verification (see the listener below).
         heartbeatTask = new HeartbeatTask(backendClient, credentials, pluginConfig,
-                new BukkitServerFacts(this), getLogger());
+                new BukkitServerFacts(this), getLogger(),
+                HeartbeatTask.notifications(credentials, pluginConfig.getNotifications(), getLogger()));
         heartbeatTask.start(this);
 
         // Stage 2: staff toolkit - registry, enrolment service, staff channel, /chatcraft staff

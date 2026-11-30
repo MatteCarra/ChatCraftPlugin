@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -21,12 +22,34 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 public class HeartbeatTaskTest {
 
     /** BackendClient fake: records heartbeat calls, returns programmed result/error. */
     private static class FakeBackend implements BackendClient {
+        @Override
+        public PersonalLinkResult personalLink(int id, String key, String playerRef, String topicRef) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public SendResult send(int id, String key, String kind, String ref, String idempotencyKey,
+                               com.google.gson.JsonObject envelope) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void rotate(int id, String key) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void appeal(int id, String key, String text) {
+            throw new UnsupportedOperationException();
+        }
+
         HeartbeatResult heartbeatResult;
         IOException heartbeatError;
 
@@ -72,9 +95,15 @@ public class HeartbeatTaskTest {
             return saved;
         }
 
+        byte[] notifySecret;
+        IOException notifySecretError;
+
         @Override
-        public byte[] loadNotifySecret() {
-            return null;
+        public byte[] loadNotifySecret() throws IOException {
+            if (notifySecretError != null) {
+                throw notifySecretError;
+            }
+            return notifySecret;
         }
 
         @Override
@@ -185,11 +214,46 @@ public class HeartbeatTaskTest {
     }
 
     private HeartbeatTask newTask(PluginConfig config) {
-        return new HeartbeatTask(backend, store, config, new FakeFacts(), logger);
+        return new HeartbeatTask(backend, store, config, new FakeFacts(), logger,
+                HeartbeatTask.notifications(store, config.getNotifications(), logger));
+    }
+
+    /** A config with one open and one restricted topic. */
+    private static PluginConfig notifyConfig(final boolean enabled) {
+        final List<Object> topics = new ArrayList<Object>();
+        topics.add(topic("events", "Event news", 3, null));
+        topics.add(topic("vip-club", "Club corner", 7, "server.vip"));
+        return new PluginConfig(new PluginConfig.ConfigSource() {
+            @Override
+            public Object get(String path) {
+                if ("notifications.enabled".equals(path)) {
+                    return enabled;
+                }
+                if ("notifications.topics".equals(path)) {
+                    return topics;
+                }
+                if ("notifications.personal".equals(path)) {
+                    return true;
+                }
+                return null;
+            }
+        }, Logger.getLogger("HeartbeatTaskTest"));
+    }
+
+    private static Map<String, Object> topic(String id, String name, int maxPerDay, String permission) {
+        Map<String, Object> t = new LinkedHashMap<String, Object>();
+        t.put("id", id);
+        t.put("name", name);
+        t.put("description", "About " + name);
+        t.put("max-per-day", maxPerDay);
+        if (permission != null) {
+            t.put("permission", permission);
+        }
+        return t;
     }
 
     @Test
-    public void sendsBodyWithExactlyTheAllowedFields() {
+    public void bodyWithoutNotificationsHasExactlyTheStage1Fields() {
         PluginConfig config = config(true, Arrays.asList("en", "pt"),
                 Arrays.asList("https://vote.example.com"));
         HeartbeatTask task = newTask(config);
@@ -289,5 +353,99 @@ public class HeartbeatTaskTest {
         for (LogRecord r : logCapture.records) {
             assertFalse("log must never contain the key", r.getMessage() != null && r.getMessage().contains("secret-key"));
         }
+    }
+
+    @Test
+    public void bodyWithNotificationsAddsOnlyThatKey() {
+        store.notifySecret = NotifyKeys.randomBytes(32);
+        newTask(notifyConfig(true)).run();
+
+        JsonObject sent = backend.lastBody.toJson();
+        assertEquals(new HashSet<String>(Arrays.asList("name", "languages", "listing", "premium", "gameVersion",
+                "pluginVersion", "voteLinks", "notifications")), keysOf(sent));
+        JsonObject block = sent.getAsJsonObject("notifications");
+        assertEquals(new HashSet<String>(Arrays.asList("topics", "personal")), keysOf(block));
+        assertTrue(block.get("personal").getAsBoolean());
+        assertEquals(2, block.getAsJsonArray("topics").size());
+        String[] ids = {"events", "vip-club"};
+        int[] caps = {3, 7};
+        boolean[] restricted = {false, true};
+        for (int i = 0; i < ids.length; i++) {
+            JsonObject t = block.getAsJsonArray("topics").get(i).getAsJsonObject();
+            assertEquals(new HashSet<String>(Arrays.asList("ref", "maxPerDay", "restricted")), keysOf(t));
+            assertEquals(NotifyKeys.topicRef(store.notifySecret, ids[i]), t.get("ref").getAsString());
+            assertEquals(caps[i], t.get("maxPerDay").getAsInt());
+            assertEquals(restricted[i], t.get("restricted").getAsBoolean());
+        }
+        // No UUID, topic id, topic text, permission node or secret anywhere in the body.
+        String body = sent.toString();
+        assertFalse(body.matches(".*[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-.*"));
+        for (String forbidden : new String[]{"events", "vip-club", "Event news", "Club corner", "server.vip",
+                NotifyKeys.b64url(store.notifySecret)}) {
+            assertFalse(forbidden, body.contains(forbidden));
+        }
+    }
+
+    @Test
+    public void disabledNotificationsSendNoBlock() {
+        store.notifySecret = NotifyKeys.randomBytes(32);
+        newTask(notifyConfig(false)).run();
+        assertEquals(1, backend.heartbeatCalls);
+        assertFalse(backend.lastBody.toJson().has("notifications"));
+    }
+
+    @Test
+    public void missingSecretSendsNoBlock() {
+        newTask(notifyConfig(true)).run();
+        assertEquals(1, backend.heartbeatCalls);
+        assertFalse(backend.lastBody.toJson().has("notifications"));
+    }
+
+    @Test
+    public void damagedSecretSendsNoBlockButStillHeartbeats() {
+        store.notifySecretError = new IOException("notify-secret in credentials.yml is damaged");
+        HeartbeatTask task = newTask(notifyConfig(true));
+        task.run(); // must not throw
+        assertEquals(1, backend.heartbeatCalls);
+        assertFalse(backend.lastBody.toJson().has("notifications"));
+        assertNull(task.getLastError());
+        assertTrue(logCapture.anyMessageContains("damaged"));
+    }
+
+    @Test
+    public void statusIsKeptAndPassedToTheListener() {
+        BackendClient.NotifyStatus status = new BackendClient.NotifyStatus();
+        status.state = "active";
+        backend.heartbeatResult.notifications = status;
+        HeartbeatTask task = newTask(notifyConfig(true));
+        final List<BackendClient.NotifyStatus> heard = new ArrayList<BackendClient.NotifyStatus>();
+        task.setNotifyListener(heard::add);
+        assertNull(task.lastNotifyStatus());
+
+        task.run();
+        assertSame(status, task.lastNotifyStatus());
+        assertEquals(1, heard.size());
+        assertSame(status, heard.get(0));
+
+        // No block, or a failed heartbeat: nothing to report.
+        backend.heartbeatResult.notifications = null;
+        task.run();
+        assertNull(task.lastNotifyStatus());
+        backend.heartbeatError = new IOException("down");
+        task.run();
+        assertNull(task.lastNotifyStatus());
+        assertEquals(1, heard.size());
+    }
+
+    @Test
+    public void failingListenerDoesNotBreakTheHeartbeat() {
+        backend.heartbeatResult.notifications = new BackendClient.NotifyStatus();
+        HeartbeatTask task = newTask(notifyConfig(true));
+        task.setNotifyListener(s -> {
+            throw new IllegalStateException("boom");
+        });
+        task.run(); // must not throw
+        assertNull(task.getLastError());
+        assertNotNull(task.getLastResult());
     }
 }
