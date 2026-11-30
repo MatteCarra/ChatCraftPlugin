@@ -272,6 +272,29 @@ public class AlertServiceTest {
     }
 
     @Test
+    public void emptyTokenDeviceIsNotPushed() {
+        // two devices of two online staff: one has a real token, one was enrolled with an empty pushToken
+        UUID good = UUID.randomUUID();
+        registry.add(good, "Steve", new StaffRegistry.DeviceInfo("ios", "good-token", null, key64(1)));
+        perms.online.put(good, true);
+        UUID blank = UUID.randomUUID();
+        registry.add(blank, "Alex", new StaffRegistry.DeviceInfo("ios", "", null, key64(2)));
+        perms.online.put(blank, true);
+        assertEquals(2, registry.all().size());
+
+        service.tryReport(UUID.randomUUID(), "Herobrine", "x", "R");
+
+        // in-session delivery is unaffected: both online staff still get the alert
+        assertEquals(2, messenger.messages.size());
+        // one push request carrying exactly one item: the device with a token
+        assertEquals(1, transport.bodies.size());
+        com.google.gson.JsonObject req = new com.google.gson.JsonParser().parse(transport.bodies.get(0)).getAsJsonObject();
+        com.google.gson.JsonArray items = new com.google.gson.JsonParser().parse(req.get("itemsJson").getAsString()).getAsJsonArray();
+        assertEquals(1, items.size());
+        assertEquals("good-token", items.get(0).getAsJsonObject().get("token").getAsString());
+    }
+
+    @Test
     public void thePushCarriesTheFullAlertInsideTheCiphertext() throws Exception {
         enroll("Steve", true);
         service.tryReport(UUID.randomUUID(), "Alex", "griefing the spawn", "Reporter");

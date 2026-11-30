@@ -160,6 +160,9 @@ public class AlertService {
         plaintext.addProperty("text", a.text);
         List<PushClient.PushTarget> targets = new ArrayList<>();
         for (StaffRegistry.Device d : registry.all()) {
+            // a device with no push token (iOS before its permission, a denied permission) cannot receive
+            // a push: skip it so it does not use up the hourly push budget (in-session delivery is unaffected)
+            if (d.pushToken == null || d.pushToken.isEmpty()) continue;
             targets.add(new PushClient.PushTarget(d.deviceId, d.platform, d.pushToken, d.apnsEnv, d.pushKey));
         }
         final boolean report = "report".equals(a.source);
