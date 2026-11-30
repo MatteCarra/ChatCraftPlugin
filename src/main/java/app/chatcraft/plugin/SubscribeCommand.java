@@ -6,12 +6,16 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 
@@ -34,6 +38,13 @@ class SubscribeCommand implements CommandExecutor {
     private final LoginCheck loginCheck;
     private final Executor mainThread;
     private final Logger logger;
+
+    /** One player's macro must not use up the server's link requests: a player may ask once per this long. */
+    private static final long COOLDOWN_MILLIS = 30_000L;
+    /** Time source; replaced by tests. */
+    LongSupplier clock = System::currentTimeMillis;
+    /** When each player may next ask for a personal or restricted link; main thread only, expired entries dropped. */
+    private final Map<UUID, Long> nextLinkAt = new HashMap<UUID, Long>();
 
     /** {@code status} is the last heartbeat's, or null; {@code mainThread} runs a task on the server thread. */
     SubscribeCommand(NotifyService service, Supplier<NotifyConfig> config, Supplier<Addresses.Address> address,
@@ -206,6 +217,10 @@ class SubscribeCommand implements CommandExecutor {
 
     /** A personal link ({@code topic} null) or one to a restricted topic. */
     private void singleUse(Player player, NotifyConfig.Topic topic, boolean quiet) {
+        if (!quiet && coolingDown(player.getUniqueId())) {
+            Msg.error(player, NotifyMessages.LINK_FAILED);
+            return;
+        }
         Addresses.Address at = address.get();
         UUID uuid = player.getUniqueId();
         CompletableFuture<NotifyService.LinkResult> link = topic == null
@@ -221,6 +236,21 @@ class SubscribeCommand implements CommandExecutor {
                 NotifyMessages.linkError(player, result.errorCode, topic == null ? PERSONAL : topic.id);
             }
         }));
+    }
+
+    /** True while the player is inside the cooldown; otherwise starts it. */
+    private boolean coolingDown(UUID uuid) {
+        long now = clock.getAsLong();
+        for (Iterator<Long> it = nextLinkAt.values().iterator(); it.hasNext(); ) {
+            if (it.next() <= now) {
+                it.remove();
+            }
+        }
+        if (nextLinkAt.containsKey(uuid)) {
+            return true;
+        }
+        nextLinkAt.put(uuid, now + COOLDOWN_MILLIS);
+        return false;
     }
 
     private static String host(Addresses.Address at) {

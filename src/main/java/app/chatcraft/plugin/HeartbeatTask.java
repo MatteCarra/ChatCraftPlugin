@@ -106,7 +106,7 @@ public class HeartbeatTask implements Runnable {
 
     /** Runs one heartbeat right now on the calling thread; schedule async via {@link #start(Plugin)} or the Bukkit scheduler. */
     @Override
-    public void run() {
+    public synchronized void run() {
         CredentialStore.Credentials creds;
         try {
             creds = credentials.load();

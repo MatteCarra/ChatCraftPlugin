@@ -56,7 +56,10 @@ public class SubscribeCommandTest {
         command = new SubscribeCommand(f.service, () -> f.config,
                 () -> new Addresses.Address("play.example.com", 25565), () -> "My Server", f::verified,
                 () -> status, new LoginCheck(name -> authMe), f.direct, f.logger);
+        command.clock = () -> now;
     }
+
+    private long now = 1_000_000L;
 
     private Chat run(Chat chat, String... args) {
         String[] all = new String[args.length + 1];
@@ -237,11 +240,35 @@ public class SubscribeCommandTest {
         f.backend.linkError = new BackendClient.HttpException(409, "x", "paused");
         assertEquals(Collections.singletonList("[ChatCraft] Phone notifications are paused on this server right now."),
                 run(steve(), "personal").lines);
+        now += 31_000;
         f.backend.linkError = new BackendClient.HttpException(429, "x", "rate_limited");
         String failed = "[ChatCraft] Couldn't get a link right now. Try again in a minute.";
         assertEquals(Collections.singletonList(failed), run(steve(), "personal").lines);
+        now += 31_000;
         f.backend.linkError = new IOException("down");
         assertEquals(Collections.singletonList(failed), run(steve("my.perm"), "vip").lines);
+    }
+
+    private int linkCalls() {
+        int n = 0;
+        for (String body : f.backend.bodies) {
+            n += body.startsWith("link ") ? 1 : 0;
+        }
+        return n;
+    }
+
+    @Test
+    public void linkRequestsHaveAThirtySecondCooldownPerPlayer() {
+        String failed = "[ChatCraft] Couldn't get a link right now. Try again in a minute.";
+        assertEquals(1, run(steve(), "personal").clickable().size());
+        int calls = linkCalls();
+        now += 29_000;
+        assertEquals(Collections.singletonList(failed), run(steve(), "personal").lines);
+        assertEquals(Collections.singletonList(failed), run(steve("my.perm"), "vip").lines);
+        assertEquals(calls, linkCalls());
+        assertEquals(1, run(CommandFixture.player(UUID.randomUUID(), "Alex"), "personal").clickable().size());
+        now += 2_000;
+        assertEquals(1, run(steve(), "personal").clickable().size());
     }
 
     // ---- automatic offers (API) ----
