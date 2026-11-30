@@ -44,6 +44,8 @@ public class ChatCraftPlugin extends JavaPlugin {
     private NotifyService notifyService;
     private NotifyApi notifyApi;
     private String notifyChannel;
+    /** The only instance: it owns notify-state.yml. */
+    private NotifyStateFile notifyState;
 
     @Override
     public void onEnable() {
@@ -62,10 +64,13 @@ public class ChatCraftPlugin extends JavaPlugin {
                     + e.getMessage());
         }
 
+        notifyState = new NotifyStateFile(new File(getDataFolder(), "notify-state.yml"), getLogger());
+        final ServerFacts serverFacts = new BukkitServerFacts(this, startPremiumDetector());
+
         // P3: heartbeat - async once shortly after enable, then hourly; also
         // right after a successful verification (see the listener below).
         heartbeatTask = new HeartbeatTask(backendClient, credentials, pluginConfig,
-                new BukkitServerFacts(this), getLogger(),
+                serverFacts, getLogger(),
                 HeartbeatTask.notifications(credentials, pluginConfig.getNotifications(), getLogger()));
         heartbeatTask.start(this);
         startNotifications(credentials);
@@ -99,7 +104,7 @@ public class ChatCraftPlugin extends JavaPlugin {
                                 msg.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
                     }
                 },
-                new BukkitServerFacts(this), pushAddress, staffConfig, Clock.systemUTC(),
+                serverFacts, pushAddress, staffConfig, Clock.systemUTC(),
                 new AlertService.PermissionCheck() {
                     @Override public boolean isOnlineWithPermission(UUID player) {
                         Player pl = Bukkit.getPlayer(player);
@@ -129,7 +134,7 @@ public class ChatCraftPlugin extends JavaPlugin {
 
         // Server notifications: commands, and the offers other plugins make through the API.
         final SubscribeCommand subscribeCommand = new SubscribeCommand(notifyService,
-                pluginConfig::getNotifications, pluginConfig::getAddress, new BukkitServerFacts(this)::name,
+                pluginConfig::getNotifications, pluginConfig::getAddress, serverFacts::name,
                 heartbeatTask::isVerified, heartbeatTask::lastNotifyStatus, new LoginCheck(), mainThread,
                 getLogger());
         notifyApi.setOfferHandler(subscribeCommand::offer);
@@ -196,6 +201,25 @@ public class ChatCraftPlugin extends JavaPlugin {
                 + ", verify channel '" + verifyChannel + "')");
     }
 
+    /**
+     * Watches the UUIDs of those who join, for the premium flag. Registered whatever config.yml says: the flag
+     * is a fact about the server, in every heartbeat, with or without notifications.
+     */
+    private PremiumDetector startPremiumDetector() {
+        final PremiumDetector premium = new PremiumDetector(notifyState,
+                task -> Bukkit.getScheduler().runTaskAsynchronously(this, task));
+        Bukkit.getPluginManager().registerEvents(new Listener() {
+            @EventHandler
+            public void onJoin(PlayerJoinEvent e) {
+                premium.onJoin(e.getPlayer().getUniqueId());
+            }
+        }, this);
+        for (Player player : Bukkit.getOnlinePlayers()) { // already there after a /reload
+            premium.onJoin(player.getUniqueId());
+        }
+        return premium;
+    }
+
     /** Server notifications: send pipeline, scheduled sends and the API other plugins use. */
     private void startNotifications(CredentialStore credentials) {
         // NotifyService asks who is online from async threads, where Bukkit's player list is not safe to read.
@@ -229,7 +253,7 @@ public class ChatCraftPlugin extends JavaPlugin {
 
     /** Pause and off notices of server notifications: console, staff alert, and operators as they join. */
     private void startNotifyNotices(AlertService alerts) {
-        final NotifyNotices notices = new NotifyNotices(new File(getDataFolder(), "notify-state.yml"),
+        final NotifyNotices notices = new NotifyNotices(notifyState,
                 () -> pluginConfig.getNotifications().enabled,
                 text -> alerts.raise(alerts.create("console", Bukkit.getConsoleSender().getName(), text, "")),
                 this::runOnMainThread, () -> System.currentTimeMillis() / 1000, getLogger());
@@ -288,6 +312,7 @@ public class ChatCraftPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (notifyService != null) notifyService.shutdown();
+        if (notifyState != null) notifyState.flush(); // a scheduled write may not have run yet
         if (pushExecutor != null) pushExecutor.shutdown();
         if (verifyChannel != null) {
             getServer().getMessenger().unregisterIncomingPluginChannel(this, verifyChannel);

@@ -72,7 +72,8 @@ public class NotifyNoticesTest {
             public void close() {
             }
         });
-        return new NotifyNotices(file(), () -> enabled, alerts::add, mainQueue::add, () -> now, logger);
+        return new NotifyNotices(new NotifyStateFile(file(), logger), () -> enabled, alerts::add, mainQueue::add,
+                () -> now, logger);
     }
 
     private void runMain() {

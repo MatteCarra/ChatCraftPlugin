@@ -1,9 +1,7 @@
 package app.chatcraft.plugin;
 
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 
-import java.io.File;
 import java.util.Objects;
 import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
@@ -14,44 +12,37 @@ import java.util.logging.Logger;
 /**
  * Tells the owner and staff that phone notifications were paused or turned off: on a change of the heartbeat's
  * ({@code state}, {@code until}), one console line and one staff alert; for a {@code chatcraft.admin} player,
- * one line at each join while it lasts. The last notified value is kept in {@code notify-state.yml}, so that a
+ * one line at each join while it lasts. The last notified value is kept in {@link NotifyStateFile}, so that a
  * restart does not alert again.
  *
  * <p>{@link #onStatus} may be called from any thread, also concurrently; {@link #onJoin} on the main thread.</p>
  */
-class NotifyNotices extends NotifyDataFile {
+class NotifyNotices {
 
     private static final String ACTIVE = "active";
     private static final String PAUSED = "paused";
     private static final String OFF = "off";
 
+    /** Its notice keys are read and changed only while holding {@code this}. */
+    private final NotifyStateFile saved;
     private final BooleanSupplier enabled;
     private final Consumer<String> staffAlert;
     private final Executor mainThread;
     private final LongSupplier clockSeconds;
     private final Logger logger;
 
-    /** Guarded by {@code this}; null until a status was seen. */
-    private String state;
-    /** Guarded by {@code this}; the end of a pause, else null. */
-    private Long until;
-
     /**
      * @param enabled    {@code notifications.enabled} of config.yml
      * @param staffAlert raises a console staff alert with this text; run on {@code mainThread}
      */
-    NotifyNotices(File file, BooleanSupplier enabled, Consumer<String> staffAlert, Executor mainThread,
+    NotifyNotices(NotifyStateFile saved, BooleanSupplier enabled, Consumer<String> staffAlert, Executor mainThread,
                   LongSupplier clockSeconds, Logger logger) {
-        super(file, logger);
+        this.saved = saved;
         this.enabled = enabled;
         this.staffAlert = staffAlert;
         this.mainThread = mainThread;
         this.clockSeconds = clockSeconds;
         this.logger = logger;
-        YamlConfiguration saved = read();
-        state = saved.getString("state");
-        Object savedUntil = saved.get("until");
-        until = savedUntil instanceof Number ? ((Number) savedUntil).longValue() : null;
     }
 
     /** The notification status of a heartbeat answer. A state this version does not know changes nothing. */
@@ -69,14 +60,12 @@ class NotifyNotices extends NotifyDataFile {
         Long end = paused ? status.until : null;
         boolean changed;
         synchronized (this) {
-            changed = !status.state.equals(state) || !Objects.equals(end, until);
+            changed = !status.state.equals(saved.state()) || !Objects.equals(end, saved.until());
             if (changed) {
-                state = status.state;
-                until = end;
-                dirty = true;
+                saved.setNotice(status.state, end);
             }
         }
-        flush(); // outside the lock; also tries a failed write again
+        saved.flush(); // outside the lock; also tries a failed write again
         if (!changed || ACTIVE.equals(status.state)) {
             return;
         }
@@ -98,6 +87,8 @@ class NotifyNotices extends NotifyDataFile {
         }
         String line = null;
         synchronized (this) {
+            String state = saved.state();
+            Long until = saved.until();
             if (PAUSED.equals(state) && until != null && until > clockSeconds.getAsLong()) {
                 line = NotifyMessages.pauseNotice(until);
             } else if (OFF.equals(state)) {
@@ -107,11 +98,5 @@ class NotifyNotices extends NotifyDataFile {
         if (line != null) {
             Msg.warn(player, line);
         }
-    }
-
-    @Override
-    void write(YamlConfiguration yaml) {
-        yaml.set("state", state);
-        yaml.set("until", until);
     }
 }
