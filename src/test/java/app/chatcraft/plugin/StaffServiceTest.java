@@ -135,12 +135,29 @@ public class StaffServiceTest {
     }
 
     @Test
-    public void onJoinWithoutPermissionRemovesDevices() {
+    public void onJoinNeverRemovesDevices() {
         UUID steve = UUID.randomUUID();
         service.onEnroll(steve, "Steve", true, enrollMsg(tokenFor(steve), key64(1)));
         assertEquals(1, registry.devicesOf(steve).size());
-        service.onJoin(steve, false, clock.instant());
-        assertTrue("devices removed on join without permission", registry.devicesOf(steve).isEmpty());
+        service.onJoin(steve, clock.instant()); // join-tick permission may read false; must not matter
+        assertEquals("join must never remove devices", 1, registry.devicesOf(steve).size());
+    }
+
+    @Test
+    public void onPermissionCheckWithoutPermissionRemovesDevices() {
+        UUID steve = UUID.randomUUID();
+        service.onEnroll(steve, "Steve", true, enrollMsg(tokenFor(steve), key64(1)));
+        assertEquals(1, registry.devicesOf(steve).size());
+        service.onPermissionCheck(steve, false, clock.instant());
+        assertTrue("devices removed on deferred check without permission", registry.devicesOf(steve).isEmpty());
+    }
+
+    @Test
+    public void onPermissionCheckWithPermissionKeepsDevices() {
+        UUID steve = UUID.randomUUID();
+        service.onEnroll(steve, "Steve", true, enrollMsg(tokenFor(steve), key64(1)));
+        service.onPermissionCheck(steve, true, clock.instant());
+        assertEquals(1, registry.devicesOf(steve).size());
     }
 
     @Test
@@ -148,7 +165,7 @@ public class StaffServiceTest {
         UUID steve = UUID.randomUUID();
         service.onEnroll(steve, "Steve", true, enrollMsg(tokenFor(steve), key64(1)));
         Instant day29 = T0.plusSeconds(29L * 24 * 3600);
-        service.onJoin(steve, true, day29); // proves active, via any address
+        service.onJoin(steve, day29); // proves active, via any address
         registry.pruneStale(day29.plusSeconds(2L * 24 * 3600)); // day 31
         assertEquals("join on day 29 keeps the device past the 30-day prune", 1, registry.devicesOf(steve).size());
     }

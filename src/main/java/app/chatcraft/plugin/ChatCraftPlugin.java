@@ -133,12 +133,12 @@ public class ChatCraftPlugin extends JavaPlugin {
         getServer().getMessenger().registerIncomingPluginChannel(this, staffChannel, staffListener);
         getServer().getMessenger().registerOutgoingPluginChannel(this, staffChannel);
 
-        // A join without the staff permission removes the player's devices; with it, refreshes lastSeen.
+        // A join refreshes lastSeen; the permission-based device removal runs deferred (Task 2).
         Bukkit.getPluginManager().registerEvents(new Listener() {
             @EventHandler
             public void onJoin(PlayerJoinEvent e) {
                 Player p = e.getPlayer();
-                staffService.onJoin(p.getUniqueId(), p.hasPermission(CommandAuth.STAFF), Instant.now());
+                staffService.onJoin(p.getUniqueId(), Instant.now());
             }
         }, this);
 

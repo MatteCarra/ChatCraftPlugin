@@ -17,7 +17,7 @@ import java.util.function.Supplier;
  * the staff channel and sends {@code enroll}; the plugin answers {@code enrolled} or
  * {@code enroll_failed}. {@code hello} refreshes a device's push token (that is how a
  * rotated FCM token reaches the plugin) or, without the staff permission, removes the
- * player's devices; {@code onJoin} does the same on every join.
+ * player's devices; {@code onJoin} refreshes activity on every join; a deferred permission check does the removal.
  */
 public class StaffService {
 
@@ -161,10 +161,21 @@ public class StaffService {
     }
 
     /**
-     * On join: without the staff permission the player's devices are removed; with it,
-     * their lastSeen is refreshed (a join proves activity whatever address was used).
+     * On join: refreshes lastSeen only (a join proves activity whatever address was
+     * used). Never removes devices here — a permission read in the join tick can be
+     * transiently false (offline mode, AuthMe, async permission plugins), and removal
+     * is persisted. Removal happens in {@link #onPermissionCheck}, run deferred.
      */
-    public void onJoin(UUID player, boolean hasStaffPermission, Instant now) {
+    public void onJoin(UUID player, Instant now) {
+        registry.touch(player, now);
+    }
+
+    /**
+     * Deferred permission check (a few seconds after join, once login has settled):
+     * without the staff permission the player's devices are removed; with it, lastSeen
+     * is refreshed.
+     */
+    public void onPermissionCheck(UUID player, boolean hasStaffPermission, Instant now) {
         if (!hasStaffPermission) {
             registry.remove(player);
         } else {
