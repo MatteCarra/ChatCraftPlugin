@@ -135,7 +135,7 @@ public class ChatCraftPlugin extends JavaPlugin {
 
         // A join refreshes lastSeen immediately; the permission-based device removal runs
         // deferred (StaffJoinGuard) — a join-tick permission read can be transiently false.
-        final StaffJoinGuard joinGuard = new StaffJoinGuard(staffService);
+        final StaffJoinGuard joinGuard = new StaffJoinGuard(staffService, StaffJoinGuard.authMeLoggedInOrNoHook());
         Bukkit.getPluginManager().registerEvents(new Listener() {
             @EventHandler
             public void onJoin(PlayerJoinEvent e) {

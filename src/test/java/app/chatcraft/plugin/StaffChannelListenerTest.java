@@ -33,13 +33,13 @@ public class StaffChannelListenerTest {
     }
 
     @Test
-    public void helloWithoutTheStaffPermissionGetsNoInfoAndLosesItsDevices() throws Exception {
+    public void helloWithoutTheStaffPermissionGetsNoInfoAndKeepsItsDevices() throws Exception {
         StaffService service = service();
         UUID p = UUID.randomUUID();
         String d = service.registry().add(p, "Steve", new StaffRegistry.DeviceInfo("android", "tok", null, "k")).get();
         assertNull("templates and recent reports must not reach a non-staff client",
                 StaffChannelListener.handle(service, p, "Steve", false, hello(d, "tok")));
-        assertTrue(service.registry().devicesOf(p).isEmpty());
+        assertEquals("hello must never remove devices", 1, service.registry().devicesOf(p).size());
     }
 
     @Test

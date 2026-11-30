@@ -205,7 +205,7 @@ public class StaffServiceTest {
     }
 
     @Test
-    public void helloWithoutPermissionRemovesDevices() {
+    public void helloWithoutPermissionKeepsDevices() {
         UUID steve = UUID.randomUUID();
         service.onEnroll(steve, "Steve", true, enrollMsg(tokenFor(steve), key64(1)));
         JsonObject hello = new JsonObject();
@@ -214,7 +214,8 @@ public class StaffServiceTest {
         hello.addProperty("deviceId", registry.devicesOf(steve).get(0).deviceId);
         hello.addProperty("pushToken", "x");
         service.onHello(steve, false, hello);
-        assertTrue(registry.devicesOf(steve).isEmpty());
+        assertEquals("hello must never remove devices; removal is the deferred join check's job",
+                1, registry.devicesOf(steve).size());
     }
 
     @Test

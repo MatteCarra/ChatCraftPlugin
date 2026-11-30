@@ -16,8 +16,8 @@ import java.util.function.Supplier;
  * {@code https://api.chatcraft.app/s?h=&p=&t=} link; the app opens it, connects, registers
  * the staff channel and sends {@code enroll}; the plugin answers {@code enrolled} or
  * {@code enroll_failed}. {@code hello} refreshes a device's push token (that is how a
- * rotated FCM token reaches the plugin) or, without the staff permission, removes the
- * player's devices; {@code onJoin} refreshes activity on every join; a deferred permission check does the removal.
+ * rotated FCM token reaches the plugin); {@code onJoin} refreshes activity on every join;
+ * a deferred permission check (StaffJoinGuard) does the device removal.
  */
 public class StaffService {
 
@@ -143,14 +143,14 @@ public class StaffService {
     }
 
     /**
-     * Handles {@code hello}: refreshes lastSeen and, when a non-empty token is given, the push token; or removes the
-     * player's devices when the permission is gone. A hello naming another player's
+     * Handles {@code hello}: refreshes lastSeen and, when a non-empty token is given, the push token. Never removes
+     * devices — a message-time permission read can be transiently false (AuthMe before /login), and removal is the
+     * deferred join check's job ({@link StaffJoinGuard}). A hello naming another player's
      * deviceId changes nothing.
      */
     public void onHello(UUID sender, boolean hasStaffPermission, JsonObject message) {
         if (!hasStaffPermission) {
-            registry.remove(sender);
-            return;
+            return; // no removal here: the sender may simply not be logged in yet
         }
         String deviceId = message.has("deviceId") && message.get("deviceId").isJsonPrimitive()
                 ? message.get("deviceId").getAsString() : null;

@@ -1,6 +1,7 @@
 name: ChatCraft
 version: ${version}
 main: app.chatcraft.plugin.ChatCraftPlugin
+softdepend: [AuthMe]
 description: ChatCraft owner program plugin - free featured visibility in the ChatCraft server list after a one-time verification, plus a staff toolkit (alerts by encrypted push, action templates) for server staff.
 authors: [ChatCraft]
 commands:

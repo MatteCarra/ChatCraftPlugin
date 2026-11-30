@@ -59,8 +59,9 @@ public class StaffChannelListener implements PluginMessageListener {
 
     /**
      * The answer to one app message, or null for none. Pure (no Bukkit types) so it is unit-tested:
-     * a {@code hello} from someone without {@code chatcraft.staff} removes their devices and gets no
-     * reply, so the templates and recent reports in {@code info} are never handed to a plain player.
+     * a {@code hello} from someone without {@code chatcraft.staff} gets no reply (and removes
+     * nothing — removal is the deferred join check's job), so the templates and recent reports
+     * in {@code info} are never handed to a plain player.
      */
     static JsonObject handle(StaffService service, UUID sender, String senderName, boolean hasStaff, JsonObject msg) {
         String t = msg.has("t") && msg.get("t").isJsonPrimitive() ? msg.get("t").getAsString() : null;
