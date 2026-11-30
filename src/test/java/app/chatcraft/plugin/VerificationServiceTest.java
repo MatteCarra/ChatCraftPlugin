@@ -13,6 +13,7 @@ import java.util.UUID;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -151,7 +152,7 @@ public class VerificationServiceTest {
     @Test
     public void correctMessageFromOperatorCompletesAndStoresCredentials() throws Exception {
         service.start(OPERATOR, "play.example.com", 25565);
-        boolean ok = service.onChannelMessage(OPERATOR, true, utf8(TOKEN));
+        boolean ok = service.onChannelMessage(OPERATOR, utf8(TOKEN));
         assertTrue(ok);
         assertEquals(1, backend.seenCalls);
         assertEquals(TOKEN, backend.seenToken);
@@ -163,26 +164,34 @@ public class VerificationServiceTest {
     @Test
     public void messageFromAnotherUuidReturnsFalseAndNeverCallsSeen() throws Exception {
         service.start(OPERATOR, "play.example.com", 25565);
-        boolean ok = service.onChannelMessage(UUID.randomUUID(), true, utf8(TOKEN));
+        boolean ok = service.onChannelMessage(UUID.randomUUID(), utf8(TOKEN));
         assertFalse(ok);
         assertEquals(0, backend.seenCalls);
         assertNull(store.saved);
     }
 
     @Test
-    public void nonOpSenderReturnsFalseAndNeverCallsSeen() throws Exception {
+    public void nonOpOperatorCanStillComplete() throws Exception {
         service.start(OPERATOR, "play.example.com", 25565);
-        boolean ok = service.onChannelMessage(OPERATOR, false, utf8(TOKEN));
-        assertFalse(ok);
-        assertEquals(0, backend.seenCalls);
-        assertNull(store.saved);
+        boolean ok = service.onChannelMessage(OPERATOR, utf8(TOKEN));
+        assertTrue(ok);
+        assertEquals(1, backend.seenCalls);
+        assertNotNull(store.saved);
+    }
+
+    @Test
+    public void replayAfterSuccessReturnsFalseAndCallsSeenOnce() throws Exception {
+        service.start(OPERATOR, "play.example.com", 25565);
+        assertTrue(service.onChannelMessage(OPERATOR, utf8(TOKEN)));
+        assertFalse(service.onChannelMessage(OPERATOR, utf8(TOKEN)));
+        assertEquals(1, backend.seenCalls);
     }
 
     @Test
     public void payloadAfterExpiryReturnsFalseAndNeverCallsSeen() throws Exception {
         service.start(OPERATOR, "play.example.com", 25565);
         clock.set(Instant.ofEpochSecond(T0.getEpochSecond() + 901)); // past expiresAt
-        boolean ok = service.onChannelMessage(OPERATOR, true, utf8(TOKEN));
+        boolean ok = service.onChannelMessage(OPERATOR, utf8(TOKEN));
         assertFalse(ok);
         assertEquals(0, backend.seenCalls);
         assertNull(store.saved);
@@ -191,7 +200,7 @@ public class VerificationServiceTest {
     @Test
     public void unknownTokenReturnsFalseAndNeverCallsSeen() throws Exception {
         service.start(OPERATOR, "play.example.com", 25565);
-        boolean ok = service.onChannelMessage(OPERATOR, true, utf8("some-other-token"));
+        boolean ok = service.onChannelMessage(OPERATOR, utf8("some-other-token"));
         assertFalse(ok);
         assertEquals(0, backend.seenCalls);
         assertNull(store.saved);
@@ -199,7 +208,7 @@ public class VerificationServiceTest {
 
     @Test
     public void messageWithoutStartReturnsFalse() {
-        boolean ok = service.onChannelMessage(OPERATOR, true, utf8(TOKEN));
+        boolean ok = service.onChannelMessage(OPERATOR, utf8(TOKEN));
         assertFalse(ok);
         assertEquals(0, backend.seenCalls);
     }
@@ -208,7 +217,7 @@ public class VerificationServiceTest {
     public void seenFailureReturnsFalseAndStoresNothing() throws Exception {
         service.start(OPERATOR, "play.example.com", 25565);
         backend.seenError = new BackendClient.HttpException(409, "used or expired");
-        boolean ok = service.onChannelMessage(OPERATOR, true, utf8(TOKEN));
+        boolean ok = service.onChannelMessage(OPERATOR, utf8(TOKEN));
         assertFalse(ok);
         assertEquals(1, backend.seenCalls);
         assertNull(store.saved);
@@ -217,8 +226,8 @@ public class VerificationServiceTest {
     @Test
     public void emptyPayloadReturnsFalse() throws Exception {
         service.start(OPERATOR, "play.example.com", 25565);
-        assertFalse(service.onChannelMessage(OPERATOR, true, new byte[0]));
-        assertFalse(service.onChannelMessage(OPERATOR, true, null));
+        assertFalse(service.onChannelMessage(OPERATOR, new byte[0]));
+        assertFalse(service.onChannelMessage(OPERATOR, null));
         assertEquals(0, backend.seenCalls);
     }
 }

@@ -68,7 +68,7 @@ public class VerifyChannelListener implements PluginMessageListener {
         if (!this.channel.equals(channel)) {
             return;
         }
-        boolean ok = service.onChannelMessage(player.getUniqueId(), player.isOp(), message);
+        boolean ok = service.onChannelMessage(player.getUniqueId(), message);
         if (ok) {
             logger.info("[ChatCraft] Verification completed - this server is now affiliated. Credentials stored in plugins/ChatCraft/credentials.yml.");
             if (onVerified != null) {
