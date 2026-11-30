@@ -59,11 +59,25 @@ public class VerifyChannelListenerTest {
             @Override public HeartbeatResult heartbeat(int id, String key, HeartbeatBody body) {
                 throw new UnsupportedOperationException();
             }
+            @Override public PersonalLinkResult personalLink(int id, String key, String playerRef, String topicRef) {
+                throw new UnsupportedOperationException();
+            }
+            @Override public SendResult send(int id, String key, String kind, String ref, String idempotencyKey, com.google.gson.JsonObject envelope) {
+                throw new UnsupportedOperationException();
+            }
+            @Override public void rotate(int id, String key) {
+                throw new UnsupportedOperationException();
+            }
+            @Override public void appeal(int id, String key, String text) {
+                throw new UnsupportedOperationException();
+            }
         };
         final CredentialStore store = new CredentialStore() {
             Credentials saved;
             @Override public void save(int affiliationId, String key) { saved = new Credentials(affiliationId, key); }
             @Override public Credentials load() { return saved; }
+            @Override public byte[] loadNotifySecret() { return null; }
+            @Override public void saveNotifySecret(byte[] secret) { }
         };
         VerificationService service = new VerificationService(backend, Clock.fixed(Instant.now(), ZoneOffset.UTC), store);
         service.start(operator, "play.example.com", 25565);
