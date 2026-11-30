@@ -1,5 +1,6 @@
 package app.chatcraft.plugin;
 
+import app.chatcraft.plugin.api.ChatCraftNotifications;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -9,12 +10,18 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Collections;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * ChatCraft owner-program plugin. Stage 1: loads the config, prepares the
@@ -32,6 +39,8 @@ public class ChatCraftPlugin extends JavaPlugin {
     private StaffService staffService;
     private String staffChannel;
     private java.util.concurrent.ExecutorService pushExecutor;
+    private NotifyService notifyService;
+    private NotifyApi notifyApi;
 
     @Override
     public void onEnable() {
@@ -56,6 +65,7 @@ public class ChatCraftPlugin extends JavaPlugin {
                 new BukkitServerFacts(this), getLogger(),
                 HeartbeatTask.notifications(credentials, pluginConfig.getNotifications(), getLogger()));
         heartbeatTask.start(this);
+        startNotifications(credentials);
 
         // Stage 2: staff toolkit - registry, enrolment service, staff channel, /chatcraft staff
         StaffConfig staffConfig = new StaffConfig(getConfig(), getLogger());
@@ -159,8 +169,60 @@ public class ChatCraftPlugin extends JavaPlugin {
                 + ", verify channel '" + verifyChannel + "')");
     }
 
+    /** Server notifications: send pipeline, scheduled sends and the API other plugins use. */
+    private void startNotifications(CredentialStore credentials) {
+        // NotifyService asks who is online from async threads, where Bukkit's player list is not safe to read.
+        final Set<UUID> online = Collections.newSetFromMap(new ConcurrentHashMap<UUID, Boolean>());
+        Bukkit.getPluginManager().registerEvents(new Listener() {
+            @EventHandler
+            public void onJoin(PlayerJoinEvent e) {
+                online.add(e.getPlayer().getUniqueId());
+            }
+
+            @EventHandler
+            public void onQuit(PlayerQuitEvent e) {
+                online.remove(e.getPlayer().getUniqueId());
+            }
+        }, this);
+        for (Player player : Bukkit.getOnlinePlayers()) { // already there after a /reload
+            online.add(player.getUniqueId());
+        }
+
+        java.util.function.LongSupplier clock = () -> System.currentTimeMillis() / 1000;
+        notifyService = new NotifyService(backendClient, credentials, pluginConfig::getNotifications,
+                online::contains,
+                new PersonalLinkList(new File(getDataFolder(), "notify-personal.yml"), getLogger()),
+                new NotifySchedule(new File(getDataFolder(), "notify-schedule.yml"), getLogger()),
+                new MidLog(clock), clock, new BukkitNotifyScheduler(), getLogger());
+        notifyService.setHeartbeat(heartbeatTask);
+        notifyService.start();
+        notifyApi = new NotifyApi(notifyService, getLogger());
+        Bukkit.getServicesManager().register(ChatCraftNotifications.class, notifyApi, this, ServicePriority.Normal);
+    }
+
+    /** {@link NotifyService.Scheduler} over Bukkit's async scheduler (20 ticks = 1 s). */
+    private class BukkitNotifyScheduler implements NotifyService.Scheduler {
+        @Override
+        public void async(Runnable task) {
+            Bukkit.getScheduler().runTaskAsynchronously(ChatCraftPlugin.this, task);
+        }
+
+        @Override
+        public void later(long delaySeconds, Runnable task) {
+            Bukkit.getScheduler().runTaskLaterAsynchronously(ChatCraftPlugin.this, task, delaySeconds * 20L);
+        }
+
+        @Override
+        public Runnable every(long periodSeconds, Runnable task) {
+            final BukkitTask timer = Bukkit.getScheduler().runTaskTimerAsynchronously(
+                    ChatCraftPlugin.this, task, periodSeconds * 20L, periodSeconds * 20L);
+            return timer::cancel;
+        }
+    }
+
     @Override
     public void onDisable() {
+        if (notifyService != null) notifyService.shutdown();
         if (pushExecutor != null) pushExecutor.shutdown();
         if (verifyChannel != null) {
             getServer().getMessenger().unregisterIncomingPluginChannel(this, verifyChannel);
@@ -189,6 +251,10 @@ public class ChatCraftPlugin extends JavaPlugin {
 
     public StaffService getStaffService() {
         return staffService;
+    }
+
+    public NotifyService getNotifyService() {
+        return notifyService;
     }
 
     /** Adapts Bukkit's FileConfiguration to {@link PluginConfig.ConfigSource}. */
