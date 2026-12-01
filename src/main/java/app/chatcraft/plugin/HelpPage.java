@@ -49,7 +49,7 @@ final class HelpPage {
         all.add(new Entry("/chatcraft notify <topic> <text>", "/chatcraft notify ",
                 "Send a notification to a topic's subscribers", CommandAuth.NOTIFY));
         all.add(new Entry("/chatcraft notify player <name> [--in <duration>] <text>", "/chatcraft notify player ",
-                "Send a personal notification now or later", CommandAuth.NOTIFY));
+                "Send a personal notification now or later (--in 90m, 24h or 1d12h, up to 30d)", CommandAuth.NOTIFY));
         all.add(new Entry("/chatcraft notify link <topic>", "/chatcraft notify link ",
                 "Print a topic's public link for Discord or a website", CommandAuth.NOTIFY));
         all.add(new Entry("/chatcraft notify rotate", "/chatcraft notify rotate",

@@ -119,9 +119,13 @@ class NotifyCommand implements CommandExecutor {
                     mainThread.execute(() -> NotifyMessages.outcome(sender, outcome, null, target.name, null)));
             return;
         }
-        long delay = args.length < 6 ? -1 : parseDuration(args[4]);
-        if (delay < 0) {
+        if (args.length < 6) {
             Msg.warn(sender, USAGE_PLAYER);
+            return;
+        }
+        long delay = parseDuration(args[4]);
+        if (delay < 0) {
+            Msg.warn(sender, NotifyMessages.BAD_DELAY);
             return;
         }
         long due = clockSeconds.getAsLong() + delay;

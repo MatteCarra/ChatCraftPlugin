@@ -24,6 +24,8 @@ final class NotifyMessages {
     static final String LIST_HEADING = "Notifications you can get on your phone:";
     static final String LINK_FAILED = "Couldn't get a link right now. Try again in a minute.";
     static final String NETWORK = "Couldn't reach ChatCraft. It will retry for a few minutes.";
+    static final String BAD_DELAY = "Couldn't read that delay. Use days, hours and minutes in that order, at most"
+            + " 30d: --in 90m, --in 24h, --in 1d12h.";
     static final String APPEAL_USAGE = "Usage: /chatcraft appeal <text>. Explain what your server sends and why."
             + " Don't include player names or other player data.";
     static final String APPEAL_SENT = "Appeal sent. You'll see the result in /chatcraft status.";

@@ -121,6 +121,9 @@ public class NotifyCommandTest {
         assertEquals(-1, NotifyCommand.parseDuration("5x"));
         assertEquals(-1, NotifyCommand.parseDuration(""));
         assertEquals(-1, NotifyCommand.parseDuration("2h1d"));
+        assertEquals(-1, NotifyCommand.parseDuration("duration"));
+        assertEquals(-1, NotifyCommand.parseDuration("60s"));
+        assertEquals(-1, NotifyCommand.parseDuration("1h30"));
         assertEquals(-1, NotifyCommand.parseDuration("99999999999999999999d"));
         assertEquals(-1, NotifyCommand.parseDuration("213503982334602d"));
 
@@ -129,9 +132,9 @@ public class NotifyCommandTest {
                 + "."), notify("player Alice --in 1d2h Vote again"));
         assertEquals(CommandFixture.NOW + 93600, f.schedule.entries().get(0).due);
         assertEquals("Vote again", f.schedule.entries().get(0).text);
-        for (String bad : new String[]{"31d", "5x"}) {
-            assertTrue(notify("player Alice --in " + bad + " hi").get(0).startsWith(
-                    "[ChatCraft] Usage: /chatcraft notify player <name> [--in <duration>] <text>"));
+        for (String bad : new String[]{"31d", "5x", "duration", "1h30", "60s"}) {
+            assertEquals(bad, one("[ChatCraft] " + NotifyMessages.BAD_DELAY),
+                    notify("player Alice --in " + bad + " hi"));
         }
         assertEquals(1, f.schedule.entries().size());
         assertTrue(f.backend.sends.isEmpty());

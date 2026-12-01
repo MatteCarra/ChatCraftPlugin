@@ -117,6 +117,14 @@ keep the plugin enabled.
 The `notify` commands also work from the console, so any plugin that can run a
 console command can send notifications.
 
+`--in` takes a delay in days, hours and minutes, in that order, up to `30d`:
+`--in 90m`, `--in 24h`, `--in 1d12h`, `--in 2h30m`. Anything else (seconds, `1h30`, units
+out of order) is refused with a line that shows the format again.
+
+```
+/chatcraft notify player Steve --in 24h Your vote is ready again!
+```
+
 ## Staff toolkit (stage 2)
 
 Players you grant `chatcraft.staff` to (in your permission plugin; ops have it by
@@ -241,9 +249,8 @@ message on every join, use a clickable part that runs `/chatcraft subscribe pers
   server. For anyone else the command answers that the player has not asked.
 - With `skip-if-online`, a personal notification is not pushed while the player
   is online here (judged when it is sent).
-- `--in` takes days, hours and minutes in that order (`90m`, `24h`, `1d12h`), up
-  to 30 days. Scheduled notifications survive restarts; at most 5 wait per player
-  (the oldest is dropped) and 10,000 in all.
+- `--in` delays are at most 30 days (format under [Commands](#commands)). Scheduled notifications
+  survive restarts; at most 5 wait per player (the oldest is dropped) and 10,000 in all.
 - If ChatCraft cannot be reached, a send is retried for a few minutes. Pending
   retries are lost on a restart.
 - ChatCraft limits sends (starting values, may change): per 24 hours at most 3

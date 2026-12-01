@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 public class HelpPageTest {
@@ -71,5 +72,16 @@ public class HelpPageTest {
         for (HelpPage.Entry e : HelpPage.entries(true, false)) {
             assertTrue(!e.usage.startsWith("/chatcraft subscribe"));
         }
+    }
+
+    @Test
+    public void notifyPlayerRowExplainsTheDelayFormat() {
+        String description = null;
+        for (HelpPage.Entry e : HelpPage.entries(false, true)) {
+            if (e.usage.startsWith("/chatcraft notify player ")) description = e.description;
+        }
+        assertNotNull(description);
+        assertTrue(description, description.contains("--in 90m") && description.contains("1d12h")
+                && description.contains("30d"));
     }
 }
