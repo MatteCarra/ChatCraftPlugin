@@ -228,7 +228,9 @@ offline-mode UUID:
 
 **The link quota is shared by the whole server:** 120 personal or restricted link
 requests per hour, for all players together. Don't offer these links to everyone
-automatically on every join. Public topic links do not use the quota.
+automatically on every join. Public topic links do not use the quota. For a
+message on every join, use a clickable part that runs `/chatcraft subscribe personal`
+(or the topic id) instead: the link is made only when the player clicks.
 
 ### Sending
 
