@@ -1,0 +1,328 @@
+{
+ "_comment": "Server notifications test vectors (docs/shared/notifications/CONTRACT.md). Copy this file byte-for-byte into each repo's test resources; every platform's tests read it. Strings are UTF-8. 'b64url' = RFC 4648 base64url without padding; 'b64' = standard base64 with padding. render/renderTopicName/renderTopicDescription follow CONTRACT section 8 (cuts 200/40/100).",
+ "inputs": {
+  "notifySecretB64url": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "uuid": "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+  "topicId": "events",
+  "affiliationId": 42
+ },
+ "derived": {
+  "playerRef": "4DVf4O9YTGw3pPj9d3BEssd-tgRm-9qDI1Aa0rNxqC8",
+  "topicRef": "e4fAJY495jA8TkkOEY3tYhMKIQfsSzMtUrfjqQcZYwA",
+  "topicKeyB64url": "18EI2PgFATU-OAL-dFUKDgWevDNcMWjthggYdQv2R28",
+  "topicKeyB64": "18EI2PgFATU+OAL+dFUKDgWevDNcMWjthggYdQv2R28=",
+  "playerKeyB64url": "mJkdVOYRFUZyb8fZldf2aAQtXykZ0bbPv6tLWDnuBCw",
+  "playerKeyB64": "mJkdVOYRFUZyb8fZldf2aAQtXykZ0bbPv6tLWDnuBCw="
+ },
+ "aad": {
+  "topic": "cc-notify\n1\n42\ntopic\ne4fAJY495jA8TkkOEY3tYhMKIQfsSzMtUrfjqQcZYwA",
+  "topicHex": "63632d6e6f746966790a310a34320a746f7069630a653466414a593439356a4138546b6b4f4559337459684d4b49516673537a4d745572666a7151635a597741",
+  "player": "cc-notify\n1\n42\nplayer\n4DVf4O9YTGw3pPj9d3BEssd-tgRm-9qDI1Aa0rNxqC8",
+  "playerHex": "63632d6e6f746966790a310a34320a706c617965720a34445666344f39595447773370506a39643342457373642d7467526d2d3971444931416130724e78714338"
+ },
+ "envelopes": {
+  "topic": {
+   "kind": "topic",
+   "ref": "e4fAJY495jA8TkkOEY3tYhMKIQfsSzMtUrfjqQcZYwA",
+   "keyB64": "18EI2PgFATU+OAL+dFUKDgWevDNcMWjthggYdQv2R28=",
+   "nonceHex": "a0a1a2a3a4a5a6a7a8a9aaab",
+   "plaintextJson": "{\"mid\":\"AAECAwQFBgcICQoLDA0ODw\",\"ts\":1796083200,\"text\":\"Event starts in 10 minutes\"}",
+   "envelope": {
+    "v": 1,
+    "n": "oKGio6Slpqeoqaqr",
+    "c": "pSeo1lJWYv1DAOIMfH0B8/lIzSjyrK1r3nr5Bk83dJlmL49hOZcmnXh0ZqZy/ImW03KuYrPt1xjaZpE8RwnM6AO63vNpquATAKGTGeVINCjH6K+WtH5TgrJ0IkBRNEh3JfsAOGTbEA9oIiOsZHyRiNR3uIaexRjF4cMvG+HW9CHo3A4OxF8ogpKB1UAhgUhyvy5ASMeagSIqe/HbJQywi86/6ubiAXmgFTuFZyEo2091LmQrxVVRL67RrjrtjyugkzDK8qg5lGHSfwt5dQcqmZXPAn0i9l6z+A79wmUNmDOa22aWwAHCyz6iYlG4XpT3vYQfeMpe/g2Wzbm4lQYBlytl+26yEC2rST5pJ/LKaRU="
+   }
+  },
+  "player": {
+   "kind": "player",
+   "ref": "4DVf4O9YTGw3pPj9d3BEssd-tgRm-9qDI1Aa0rNxqC8",
+   "keyB64": "mJkdVOYRFUZyb8fZldf2aAQtXykZ0bbPv6tLWDnuBCw=",
+   "nonceHex": "b0b1b2b3b4b5b6b7b8b9babb",
+   "plaintextJson": "{\"mid\":\"EBESExQVFhcYGRobHB0eHw\",\"ts\":1796083200,\"text\":\"Your vote is ready again – é 🎉\"}",
+   "envelope": {
+    "v": 1,
+    "n": "sLGys7S1tre4ubq7",
+    "c": "7zvvA69AaW5ZB1GBtLf7RFBZfvUsoM9EIuw9Tp2Lo2lT9cXfvEbhW/+BHmeLhKsEnwJUshbkCujyiPY+LHgErn59KnpplYY7z4iIpy46ok8f6ItLToSLqmVMA/BTCtuedcwkZG38JUy2761lHV0z8gxxnt1BK6oJp2W0Kg12N1hkJAOm7b4T/Oc0kWfazL0/MEao6nBtdg0W/b8vH05YnluiDnWFmHWs1Wq0OPqpfxdDmevZUngI2jNlgy4o5+TdDa4voWEbCpFuEAOc2X8EI5g8pPiDDwhCDaT/DsRX6zgmlGZdciYmB3CVJNUs33WB1AnR7Y0QDbz55sM6MggQJA2C5DMcLz7FaUu8LPEuSPs="
+   }
+  },
+  "mustFail": [
+   {
+    "why": "topic envelope opened with the player AAD",
+    "use": "topic",
+    "aad": "player"
+   },
+   {
+    "why": "topic envelope with affiliationId 43 in the AAD",
+    "use": "topic",
+    "aadOverride": "cc-notify\n1\n43\ntopic\ne4fAJY495jA8TkkOEY3tYhMKIQfsSzMtUrfjqQcZYwA"
+   },
+   {
+    "why": "first byte of c flipped",
+    "use": "topic",
+    "flipFirstByteOfC": true
+   },
+   {
+    "why": "v = 2",
+    "use": "topic",
+    "v": 2
+   }
+  ]
+ },
+ "freshness": {
+  "_comment": "plaintext ts = 1796083200; accepted when now - ts <= 86400 and ts - now <= 600",
+  "accept": [
+   1796083200,
+   1796169600,
+   1796082600
+  ],
+  "reject": [
+   1796169601,
+   1796082599
+  ]
+ },
+ "render": [
+  {
+   "in": "§6Event §lstarts§r now",
+   "out": "Event starts now"
+  },
+  {
+   "in": "Line1\nLine2\tTab",
+   "out": "Line1 Line2 Tab"
+  },
+  {
+   "in": "Join play.example.com now!",
+   "out": "Join … now!"
+  },
+  {
+   "in": "See https://evil.example/x?y=1 today",
+   "out": "See … today"
+  },
+  {
+   "in": "Visit www.example.org",
+   "out": "Visit …"
+  },
+  {
+   "in": "Connect to 192.168.1.10:25565",
+   "out": "Connect to …"
+  },
+  {
+   "in": "Version 1.21.4 is out",
+   "out": "Version 1.21.4 is out"
+  },
+  {
+   "in": "Bidi ‮gnp.exe‬ test",
+   "out": "Bidi … test"
+  },
+  {
+   "in": "   spaced    out   ",
+   "out": "spaced out"
+  },
+  {
+   "in": "§§§",
+   "out": ""
+  },
+  {
+   "in": "",
+   "out": ""
+  },
+  {
+   "in": "é 🎉 ok",
+   "out": "é 🎉 ok"
+  },
+  {
+   "in": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "out": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "in": "Season.Two starts",
+   "out": "… starts"
+  },
+  {
+   "in": "e.g. this works",
+   "out": "e.g. this works"
+  },
+  {
+   "in": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx é",
+   "out": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "in": "аevil.com now",
+   "out": "а… now"
+  },
+  {
+   "in": "_discord.gg/x join",
+   "out": "_… join"
+  },
+  {
+   "in": "play.example.comé",
+   "out": "…é"
+  },
+  {
+   "in": "v2_beta.example.net",
+   "out": "v2_…"
+  },
+  {
+   "in": "score 10.5.3.2 points",
+   "out": "score … points"
+  },
+  {
+   "in": "1.2.3.4.5",
+   "out": "….5"
+  }
+ ],
+ "links": {
+  "valid": [
+   {
+    "url": "https://api.chatcraft.app/n/t/42/e4fAJY495jA8TkkOEY3tYhMKIQfsSzMtUrfjqQcZYwA?h=play.example.com&p=25570#k=18EI2PgFATU-OAL-dFUKDgWevDNcMWjthggYdQv2R28&n=Events%20%26%20more&d=When%20a%20server%20event%20starts&m=3",
+    "path": "topic",
+    "affiliationId": 42,
+    "topicRef": "e4fAJY495jA8TkkOEY3tYhMKIQfsSzMtUrfjqQcZYwA",
+    "host": "play.example.com",
+    "port": 25570,
+    "keyB64": "18EI2PgFATU+OAL+dFUKDgWevDNcMWjthggYdQv2R28=",
+    "name": "Events & more",
+    "description": "When a server event starts",
+    "maxPerDay": 3
+   },
+   {
+    "url": "chatcraft://notify/t/42/e4fAJY495jA8TkkOEY3tYhMKIQfsSzMtUrfjqQcZYwA#k=18EI2PgFATU-OAL-dFUKDgWevDNcMWjthggYdQv2R28&n=Events",
+    "path": "topic",
+    "affiliationId": 42,
+    "topicRef": "e4fAJY495jA8TkkOEY3tYhMKIQfsSzMtUrfjqQcZYwA",
+    "host": null,
+    "port": null,
+    "keyB64": "18EI2PgFATU+OAL+dFUKDgWevDNcMWjthggYdQv2R28=",
+    "name": "Events",
+    "description": null,
+    "maxPerDay": null
+   },
+   {
+    "url": "https://api.chatcraft.app/n/p/QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8?h=play.example.com#k=mJkdVOYRFUZyb8fZldf2aAQtXykZ0bbPv6tLWDnuBCw&n=My%20Server",
+    "path": "token",
+    "token": "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8",
+    "host": "play.example.com",
+    "port": 25565,
+    "keyB64": "mJkdVOYRFUZyb8fZldf2aAQtXykZ0bbPv6tLWDnuBCw=",
+    "name": "My Server",
+    "description": null,
+    "maxPerDay": null
+   },
+   {
+    "url": "https://api.chatcraft.app/n/t/42/e4fAJY495jA8TkkOEY3tYhMKIQfsSzMtUrfjqQcZYwA?h=bad_host!&p=99999#k=18EI2PgFATU-OAL-dFUKDgWevDNcMWjthggYdQv2R28&n=a+b",
+    "path": "topic",
+    "affiliationId": 42,
+    "topicRef": "e4fAJY495jA8TkkOEY3tYhMKIQfsSzMtUrfjqQcZYwA",
+    "host": null,
+    "port": null,
+    "keyB64": "18EI2PgFATU+OAL+dFUKDgWevDNcMWjthggYdQv2R28=",
+    "name": "a+b",
+    "description": null,
+    "maxPerDay": null,
+    "_note": "invalid h/p are ignored, not fatal; '+' is a literal plus"
+   }
+  ],
+  "invalid": [
+   {
+    "url": "https://api.chatcraft.app/n/t/42/e4fAJY495jA8TkkOEY3tYhMKIQfsSzMtUrfjqQcZYw#k=18EI2PgFATU-OAL-dFUKDgWevDNcMWjthggYdQv2R28",
+    "why": "ref is 42 characters"
+   },
+   {
+    "url": "https://api.chatcraft.app/n/t/42/e4fAJY495jA8TkkOEY3tYhMKIQfsSzMtUrfjqQcZYwA",
+    "why": "no fragment key"
+   },
+   {
+    "url": "https://api.chatcraft.app/n/t/42/e4fAJY495jA8TkkOEY3tYhMKIQfsSzMtUrfjqQcZYwA#k=18EI2PgFATU-OAL-dFUKDgWevDNcMWjthggYdQv2R2",
+    "why": "key is 42 characters"
+   },
+   {
+    "url": "https://api.chatcraft.app/n/t/0/e4fAJY495jA8TkkOEY3tYhMKIQfsSzMtUrfjqQcZYwA#k=18EI2PgFATU-OAL-dFUKDgWevDNcMWjthggYdQv2R28",
+    "why": "affiliationId 0"
+   },
+   {
+    "url": "https://api.chatcraft.app/n/t/042/e4fAJY495jA8TkkOEY3tYhMKIQfsSzMtUrfjqQcZYwA#k=18EI2PgFATU-OAL-dFUKDgWevDNcMWjthggYdQv2R28",
+    "why": "leading zero"
+   },
+   {
+    "url": "https://api.chatcraft.app/n/t/42/e4fAJY495jA8TkkOEY3tYhMKIQfsSzMtUrfjqQcZYwA#k=18EI2PgFATU-OAL-dFUKDgWevDNcMWjthggYdQv2R28&n=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "why": "name over 40 characters"
+   },
+   {
+    "url": "https://api.chatcraft.app/n/t/42/e4fAJY495jA8TkkOEY3tYhMKIQfsSzMtUrfjqQcZYwA#k=18EI2PgFATU-OAL-dFUKDgWevDNcMWjthggYdQv2R28&n=a%0Ab",
+    "why": "control character in name"
+   },
+   {
+    "url": "https://evil.example/n/t/42/e4fAJY495jA8TkkOEY3tYhMKIQfsSzMtUrfjqQcZYwA#k=18EI2PgFATU-OAL-dFUKDgWevDNcMWjthggYdQv2R28",
+    "why": "other host"
+   },
+   {
+    "url": "https://api.chatcraft.app/n/x/42#k=18EI2PgFATU-OAL-dFUKDgWevDNcMWjthggYdQv2R28",
+    "why": "unknown path"
+   }
+  ]
+ },
+ "serverName": [
+  {
+   "name": "§6My §lServer",
+   "host": "play.example.com",
+   "out": "My Server"
+  },
+  {
+   "name": "",
+   "host": "play.example.com",
+   "out": "play.example.com"
+  },
+  {
+   "name": "   ",
+   "host": "play.example.com",
+   "out": "play.example.com"
+  },
+  {
+   "name": "play.example.com",
+   "host": "x.example.com",
+   "out": "play.example.com"
+  },
+  {
+   "name": "Bad‮Name\nTwo",
+   "host": "x.example.com",
+   "out": "BadName Two"
+  },
+  {
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "host": "x.example.com",
+   "out": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+ ],
+ "renderTopicName": [
+  {
+   "in": "Events",
+   "out": "Events"
+  },
+  {
+   "in": "discord.gg/spam",
+   "out": "…"
+  },
+  {
+   "in": "‮Events",
+   "out": "Events"
+  },
+  {
+   "in": "§aVote §lreminders",
+   "out": "Vote reminders"
+  }
+ ],
+ "renderTopicDescription": [
+  {
+   "in": "When a server event starts",
+   "out": "When a server event starts"
+  },
+  {
+   "in": "Join www.evil.example now",
+   "out": "Join … now"
+  }
+ ],
+ "adminRemember": {
+  "password": "correct horse",
+  "label": "admin-remember",
+  "cookieValueHex": "dde61e232b6674898cf9c64442eb79484dd3834412a53dd93b9dca5181766dc4"
+ }
+}

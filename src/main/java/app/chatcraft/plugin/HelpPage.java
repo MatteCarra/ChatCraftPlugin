@@ -27,7 +27,7 @@ final class HelpPage {
     private HelpPage() {
     }
 
-    static List<Entry> entries(boolean reportsEnabled) {
+    static List<Entry> entries(boolean reportsEnabled, boolean notificationsEnabled) {
         List<Entry> all = new ArrayList<>();
         all.add(new Entry("/chatcraft verify [host[:port]]", "/chatcraft verify ",
                 "Prove you own this server to get it listed in the ChatCraft app", CommandAuth.ADMIN));
@@ -41,6 +41,21 @@ final class HelpPage {
                 "Remove a staff member's enrolled phones", CommandAuth.ADMIN));
         all.add(new Entry("/chatcraft alert <text>", "/chatcraft alert ",
                 "Send an alert to every enrolled staff phone", CommandAuth.ADMIN));
+        // Players only see subscribe where there is something to subscribe to.
+        if (notificationsEnabled) {
+            all.add(new Entry("/chatcraft subscribe [topic]", "/chatcraft subscribe",
+                    "Get this server's notifications on your phone", CommandAuth.SUBSCRIBE));
+        }
+        all.add(new Entry("/chatcraft notify <topic> <text>", "/chatcraft notify ",
+                "Send a notification to a topic's subscribers", CommandAuth.NOTIFY));
+        all.add(new Entry("/chatcraft notify player <name> [--in <duration>] <text>", "/chatcraft notify player ",
+                "Send a personal notification now or later (--in 90m, 24h or 1d12h, up to 30d)", CommandAuth.NOTIFY));
+        all.add(new Entry("/chatcraft notify link <topic>", "/chatcraft notify link ",
+                "Print a topic's public link for Discord or a website", CommandAuth.NOTIFY));
+        all.add(new Entry("/chatcraft notify rotate", "/chatcraft notify rotate",
+                "Remove every phone subscription and start over", CommandAuth.ADMIN));
+        all.add(new Entry("/chatcraft appeal <text>", "/chatcraft appeal ",
+                "Ask for a review when notifications are paused", CommandAuth.ADMIN));
         if (reportsEnabled) {
             all.add(new Entry("/report <player> [reason]", "/report ",
                     "Report a player to the server staff", null));

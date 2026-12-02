@@ -12,7 +12,7 @@ import java.util.List;
 /**
  * {@link ServerFacts} backed by the running Bukkit server:
  * name from config.yml {@code name} or the {@code server.properties} motd,
- * premium from {@code Bukkit.getOnlineMode()}, gameVersion from
+ * premium from {@code Bukkit.getOnlineMode()} and the {@link PremiumDetector}, gameVersion from
  * {@code Bukkit.getBukkitVersion()} (prefix before {@code '-'}), pluginVersion
  * from the plugin description.
  */
@@ -21,11 +21,13 @@ public class BukkitServerFacts implements ServerFacts {
     private static final String FALLBACK_NAME = "Minecraft Server";
 
     private final Plugin plugin;
+    private final PremiumDetector premium;
     private volatile String cachedMotd;
     private volatile boolean motdRead;
 
-    public BukkitServerFacts(Plugin plugin) {
+    BukkitServerFacts(Plugin plugin, PremiumDetector premium) {
         this.plugin = plugin;
+        this.premium = premium;
     }
 
     @Override
@@ -40,7 +42,7 @@ public class BukkitServerFacts implements ServerFacts {
 
     @Override
     public boolean premium() {
-        return Bukkit.getOnlineMode();
+        return premium.premium(Bukkit.getOnlineMode());
     }
 
     @Override

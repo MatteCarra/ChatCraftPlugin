@@ -8,7 +8,7 @@ plugins {
 }
 
 group = 'app.chatcraft'
-version = '1.0.0'
+version = '1.1.0'
 
 java {
     // Java 8 bytecode: the plugin must run on Spigot/Paper 1.8+.

@@ -4,12 +4,15 @@ import org.bukkit.Bukkit;
 import org.bukkit.plugin.Plugin;
 
 import java.io.IOException;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
 
 /**
  * Sends the hourly heartbeat to {@code POST /owner/v1/heartbeat} with the
  * bearer credentials from the {@link CredentialStore}. The body contains
- * exactly the fields of the Contracts table ({@link BackendClient.HeartbeatBody})
+ * exactly the fields of the Contracts table ({@link BackendClient.HeartbeatBody}),
+ * plus the notification topic declarations when notifications are on
  * — no player data is ever sent.
  *
  * <p>{@link #run()} performs one heartbeat and never throws: without stored
@@ -34,25 +37,66 @@ public class HeartbeatTask implements Runnable {
     private final PluginConfig config;
     private final ServerFacts facts;
     private final Logger logger;
+    private final Supplier<BackendClient.NotifyBlock> notifications;
+    private volatile Consumer<BackendClient.NotifyStatus> notifyListener;
 
     private volatile BackendClient.HeartbeatResult lastResult;
     private volatile String lastError;
     private volatile long lastRunAtMillis = -1L;
 
-    public HeartbeatTask(BackendClient backend, CredentialStore credentials, PluginConfig config, ServerFacts facts) {
-        this(backend, credentials, config, facts, Logger.getLogger("ChatCraft"));
-    }
-
-    public HeartbeatTask(BackendClient backend, CredentialStore credentials, PluginConfig config,
-                         ServerFacts facts, Logger logger) {
-        if (backend == null || credentials == null || config == null || facts == null || logger == null) {
-            throw new IllegalArgumentException("backend, credentials, config, facts and logger are required");
+    /** {@code notifications} gives the block to declare, or null for none; see {@link #notifications}. */
+    public HeartbeatTask(BackendClient backend, CredentialStore credentials, PluginConfig config, ServerFacts facts,
+                         Logger logger, Supplier<BackendClient.NotifyBlock> notifications) {
+        if (backend == null || credentials == null || config == null || facts == null || logger == null
+                || notifications == null) {
+            throw new IllegalArgumentException(
+                    "backend, credentials, config, facts, logger and notifications are required");
         }
         this.backend = backend;
         this.credentials = credentials;
         this.config = config;
         this.facts = facts;
         this.logger = logger;
+        this.notifications = notifications;
+    }
+
+    /**
+     * The {@code notifications} block of the configured topics (contract 4.9): refs, caps and flags only. Null,
+     * which leaves it out of the heartbeat, when notifications are disabled or there is no usable notify secret.
+     */
+    static Supplier<BackendClient.NotifyBlock> notifications(final CredentialStore credentials,
+                                                             final NotifyConfig config, final Logger logger) {
+        return () -> {
+            if (!config.enabled) {
+                return null;
+            }
+            byte[] secret;
+            try {
+                secret = credentials.loadNotifySecret();
+            } catch (IOException e) {
+                logger.warning("[ChatCraft] notifications left out of the heartbeat, check credentials.yml: "
+                        + e.getMessage());
+                return null;
+            }
+            if (secret == null) {
+                return null;
+            }
+            BackendClient.NotifyBlock block = new BackendClient.NotifyBlock();
+            block.personal = config.personal;
+            for (NotifyConfig.Topic topic : config.topics) {
+                BackendClient.TopicDecl decl = new BackendClient.TopicDecl();
+                decl.ref = NotifyKeys.topicRef(secret, topic.id);
+                decl.maxPerDay = topic.maxPerDay;
+                decl.restricted = topic.restricted();
+                block.topics.add(decl);
+            }
+            return block;
+        };
+    }
+
+    /** Called on the heartbeat's thread after each heartbeat whose answer carried a notification status. */
+    public void setNotifyListener(Consumer<BackendClient.NotifyStatus> listener) {
+        this.notifyListener = listener;
     }
 
     /** Schedules {@link #run()} async: once after {@link #INITIAL_DELAY_TICKS}, then every {@link #PERIOD_TICKS}. */
@@ -62,7 +106,7 @@ public class HeartbeatTask implements Runnable {
 
     /** Runs one heartbeat right now on the calling thread; schedule async via {@link #start(Plugin)} or the Bukkit scheduler. */
     @Override
-    public void run() {
+    public synchronized void run() {
         CredentialStore.Credentials creds;
         try {
             creds = credentials.load();
@@ -84,11 +128,13 @@ public class HeartbeatTask implements Runnable {
         body.gameVersion = facts.gameVersion();
         body.pluginVersion = facts.pluginVersion();
         body.voteLinks = config.getVoteLinks();
+        body.notifications = notifications.get();
         try {
             BackendClient.HeartbeatResult r = backend.heartbeat(creds.affiliationId, creds.key, body);
             lastResult = r;
             lastError = null;
             logger.info("[ChatCraft] heartbeat sent - listed=" + r.listed + ", disabled=" + r.disabled);
+            tellListener(r.notifications);
         } catch (BackendClient.HttpException e) {
             // Never log e.getMessage() here in a way that could echo the key: the
             // key travels in the Authorization header, not the URL, but we only
@@ -105,6 +151,24 @@ public class HeartbeatTask implements Runnable {
             lastError = "network error";
             logger.warning("[ChatCraft] heartbeat failed: network error while contacting ChatCraft");
         }
+    }
+
+    private void tellListener(BackendClient.NotifyStatus status) {
+        Consumer<BackendClient.NotifyStatus> listener = notifyListener;
+        if (listener == null || status == null) {
+            return;
+        }
+        try {
+            listener.accept(status);
+        } catch (RuntimeException e) {
+            logger.warning("[ChatCraft] could not handle the notification status: " + e);
+        }
+    }
+
+    /** The notification status of the last heartbeat, or null when it failed, carried none or never ran. */
+    public BackendClient.NotifyStatus lastNotifyStatus() {
+        BackendClient.HeartbeatResult result = lastResult;
+        return result == null ? null : result.notifications;
     }
 
     /** True when credentials are stored, i.e. this server completed verification. */

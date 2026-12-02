@@ -10,11 +10,23 @@ import java.io.IOException;
  */
 public interface CredentialStore {
 
-    /** Stores the credentials, replacing any previous ones. */
+    int NOTIFY_SECRET_LENGTH = 32;
+
+    /** Stores the credentials, replacing any previous ones. The notify secret is kept. */
     void save(int affiliationId, String key) throws IOException;
 
     /** Returns the stored credentials, or null when none were stored yet. */
     Credentials load() throws IOException;
+
+    /**
+     * Returns the server-notification secret, or null when none was stored yet. Throws when
+     * one is stored but unreadable, so that nobody mistakes it for missing and replaces it.
+     * Never log it.
+     */
+    byte[] loadNotifySecret() throws IOException;
+
+    /** Stores a {@link #NOTIFY_SECRET_LENGTH}-byte notify secret. The credentials are kept. */
+    void saveNotifySecret(byte[] secret) throws IOException;
 
     /** The bearer credentials for {@code POST /owner/v1/heartbeat}. */
     final class Credentials {

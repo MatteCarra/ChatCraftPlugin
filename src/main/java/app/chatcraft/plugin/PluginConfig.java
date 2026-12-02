@@ -26,8 +26,10 @@ public class PluginConfig {
     private final List<String> languages;
     private final Addresses.Address address;
     private final List<String> voteLinks;
+    private final NotifyConfig notifications;
 
     public PluginConfig(ConfigSource source, Logger logger) {
+        this.notifications = new NotifyConfig(source, logger);
         this.listing = readListing(source, logger);
         this.languages = readLanguages(source, logger);
         this.address = readAddress(source, logger);
@@ -51,6 +53,11 @@ public class PluginConfig {
     /** Https vote links, at most {@link #MAX_VOTE_LINKS}. */
     public List<String> getVoteLinks() {
         return voteLinks;
+    }
+
+    /** The `notifications` section; disabled when absent. */
+    public NotifyConfig getNotifications() {
+        return notifications;
     }
 
     private static boolean readListing(ConfigSource source, Logger logger) {

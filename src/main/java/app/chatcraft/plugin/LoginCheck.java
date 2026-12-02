@@ -1,43 +1,56 @@
 package app.chatcraft.plugin;
 
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
-
-import java.lang.reflect.Method;
+import org.bukkit.plugin.Plugin;
 
 /**
- * AuthMe login state via reflection — no compile dependency on AuthMe. Used to avoid
- * acting on a player who has joined but not yet authenticated (traditional AuthMe
- * login can take minutes after the join).
+ * Whether a login plugin says a player has logged in. AuthMe's API, reached through reflection: no dependency on it.
+ * Call from the main thread.
  */
-public final class LoginCheck {
+class LoginCheck {
 
     private static final String AUTHME_API = "fr.xephi.authme.api.v3.AuthMeApi";
 
-    private LoginCheck() {
+    /** The class of that name from the plugin that provides it, or null when that plugin is not there. */
+    interface ClassSource {
+        Class<?> find(String name);
     }
 
-    /** True when the AuthMe API class is present on the server. */
-    public static boolean hasHook() {
-        try {
-            Class.forName(AUTHME_API);
-            return true;
-        } catch (ClassNotFoundException e) {
-            return false;
-        }
+    private final ClassSource classes;
+
+    LoginCheck() {
+        this(name -> {
+            Plugin authMe = Bukkit.getPluginManager().getPlugin("AuthMe");
+            if (authMe == null || !authMe.isEnabled()) {
+                return null;
+            }
+            try {
+                return Class.forName(name, true, authMe.getClass().getClassLoader());
+            } catch (ClassNotFoundException | LinkageError e) {
+                return null; // an AuthMe without the v3 API
+            }
+        });
     }
 
-    /** True when AuthMe is present and the player is authenticated. False when there is no hook. */
-    public static boolean isLoggedIn(Player player) {
-        if (!hasHook()) {
+    LoginCheck(ClassSource classes) {
+        this.classes = classes;
+    }
+
+    boolean hasHook() {
+        return classes.find(AUTHME_API) != null;
+    }
+
+    /** False without a hook, and when the hook cannot be asked. */
+    boolean isLoggedIn(Player player) {
+        Class<?> api = classes.find(AUTHME_API);
+        if (api == null) {
             return false;
         }
         try {
-            Class<?> api = Class.forName(AUTHME_API);
             Object instance = api.getMethod("getInstance").invoke(null);
-            Method m = api.getMethod("isAuthenticated", Player.class);
-            Object result = m.invoke(instance, player);
-            return Boolean.TRUE.equals(result);
-        } catch (Exception e) {
+            return Boolean.TRUE.equals(api.getMethod("isAuthenticated", Player.class).invoke(instance, player));
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             return false;
         }
     }

@@ -1,5 +1,7 @@
 package app.chatcraft.plugin;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.junit.Test;
@@ -95,6 +97,116 @@ public class PushCryptoTest {
         JsonObject a = PushCrypto.encrypt(key, "dev1", payload("hi"));
         JsonObject b = PushCrypto.encrypt(key, "dev1", payload("hi"));
         assertNotEquals(a.get("n").getAsString(), b.get("n").getAsString());
+    }
+
+    // Server notifications: byte keys and a caller-built AAD, pinned by the shared vectors.
+
+    private final JsonObject vectors = NotifyVectors.load();
+
+    private JsonObject vectorEnvelope(String kind) {
+        return vectors.getAsJsonObject("envelopes").getAsJsonObject(kind);
+    }
+
+    private static byte[] keyOf(JsonObject vector) {
+        return Base64.getDecoder().decode(vector.get("keyB64").getAsString());
+    }
+
+    private byte[] aadOf(JsonObject vector) {
+        return NotifyKeys.aad(vectors.getAsJsonObject("inputs").get("affiliationId").getAsInt(),
+                vector.get("kind").getAsString(), vector.get("ref").getAsString());
+    }
+
+    private static byte[] fromHex(String hex) {
+        byte[] out = new byte[hex.length() / 2];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = (byte) Integer.parseInt(hex.substring(2 * i, 2 * i + 2), 16);
+        }
+        return out;
+    }
+
+    @Test
+    public void encryptWithFixedNonceMatchesVectorEnvelope() {
+        for (String kind : new String[]{"topic", "player"}) {
+            JsonObject vector = vectorEnvelope(kind);
+            String plaintext = vector.get("plaintextJson").getAsString();
+            JsonObject payload = new JsonParser().parse(plaintext).getAsJsonObject();
+            assertEquals(plaintext, payload.toString());
+
+            JsonObject actual = PushCrypto.encrypt(keyOf(vector), aadOf(vector), payload,
+                    fromHex(vector.get("nonceHex").getAsString()));
+
+            JsonObject expected = vector.getAsJsonObject("envelope");
+            assertEquals(expected.get("v").getAsInt(), actual.get("v").getAsInt());
+            assertEquals(expected.get("n").getAsString(), actual.get("n").getAsString());
+            assertEquals(expected.get("c").getAsString(), actual.get("c").getAsString());
+        }
+    }
+
+    @Test
+    public void decryptVectorEnvelopes() {
+        for (String kind : new String[]{"topic", "player"}) {
+            JsonObject vector = vectorEnvelope(kind);
+            JsonObject actual = PushCrypto.decrypt(keyOf(vector), aadOf(vector), vector.getAsJsonObject("envelope"));
+            assertEquals(vector.get("plaintextJson").getAsString(), actual.toString());
+        }
+    }
+
+    @Test
+    public void mustFailCases() {
+        JsonArray cases = vectors.getAsJsonObject("envelopes").getAsJsonArray("mustFail");
+        assertTrue(cases.size() > 0);
+        for (JsonElement element : cases) {
+            JsonObject failing = element.getAsJsonObject();
+            String why = failing.get("why").getAsString();
+            JsonObject vector = vectorEnvelope(failing.get("use").getAsString());
+            JsonObject envelope = new JsonParser().parse(vector.get("envelope").toString()).getAsJsonObject();
+            byte[] aad = aadOf(vector);
+            int changes = 0;
+            if (failing.has("aad")) {
+                aad = vectors.getAsJsonObject("aad").get(failing.get("aad").getAsString())
+                        .getAsString().getBytes(StandardCharsets.UTF_8);
+                changes++;
+            }
+            if (failing.has("aadOverride")) {
+                aad = failing.get("aadOverride").getAsString().getBytes(StandardCharsets.UTF_8);
+                changes++;
+            }
+            if (failing.has("flipFirstByteOfC")) {
+                byte[] c = Base64.getDecoder().decode(envelope.get("c").getAsString());
+                c[0] ^= 1;
+                envelope.addProperty("c", Base64.getEncoder().encodeToString(c));
+                changes++;
+            }
+            if (failing.has("v")) {
+                envelope.addProperty("v", failing.get("v").getAsInt());
+                changes++;
+            }
+            // A case this test does not know how to build must not pass by accident.
+            assertEquals(why, 1, changes);
+            try {
+                PushCrypto.decrypt(keyOf(vector), aad, envelope);
+                fail("must fail: " + why);
+            } catch (IllegalArgumentException expected) {
+            }
+        }
+    }
+
+    @Test
+    public void randomNonceEncryptRoundTripsWithBytes() {
+        JsonObject vector = vectorEnvelope("topic");
+        JsonObject a = PushCrypto.encrypt(keyOf(vector), aadOf(vector), payload("hi"));
+        JsonObject b = PushCrypto.encrypt(keyOf(vector), aadOf(vector), payload("hi"));
+        assertNotEquals(a.get("n").getAsString(), b.get("n").getAsString());
+        assertEquals("hi", PushCrypto.decrypt(keyOf(vector), aadOf(vector), a).get("body").getAsString());
+    }
+
+    @Test
+    public void paddedLengthIsTheNextBucketIncludingTheLengthPrefix() {
+        assertEquals(256, PushCrypto.paddedLength(0));
+        assertEquals(256, PushCrypto.paddedLength(254));
+        assertEquals(512, PushCrypto.paddedLength(255));
+        assertEquals(1024, PushCrypto.paddedLength(1022));
+        assertEquals(1280, PushCrypto.paddedLength(1023));
     }
 
     /** Writes the interop fixture the app-side test (remote/PluginPushInteropTest) decrypts with the real PushCrypto. */

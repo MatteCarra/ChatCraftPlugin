@@ -9,7 +9,10 @@ public interface ServerFacts {
     /** Display name: the {@code name} from config.yml when set, else the server.properties {@code motd}. */
     String name();
 
-    /** Whether the server runs in online (premium) mode: {@code Bukkit.getOnlineMode()}. */
+    /**
+     * Whether the players are premium accounts: {@code Bukkit.getOnlineMode()}, or, behind a proxy where that is
+     * false, what the UUIDs of recent joins show ({@link PremiumDetector}). May be called from any thread.
+     */
     boolean premium();
 
     /** Game version without the build suffix: {@code Bukkit.getBukkitVersion()} prefix before {@code '-'}. */

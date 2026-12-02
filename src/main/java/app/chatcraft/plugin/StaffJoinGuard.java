@@ -34,11 +34,11 @@ public class StaffJoinGuard {
     private final Map<UUID, BukkitTask> pending = new HashMap<UUID, BukkitTask>();
 
     /** Production predicate: true when there is no AuthMe hook or the player is authenticated. */
-    public static Predicate<Player> authMeLoggedInOrNoHook() {
+    public static Predicate<Player> authMeLoggedInOrNoHook(final LoginCheck loginCheck) {
         return new Predicate<Player>() {
             @Override
             public boolean test(Player p) {
-                return !LoginCheck.hasHook() || LoginCheck.isLoggedIn(p);
+                return !loginCheck.hasHook() || loginCheck.isLoggedIn(p);
             }
         };
     }
