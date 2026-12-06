@@ -65,7 +65,8 @@ public class ChatCraftPlugin extends JavaPlugin {
         }
 
         notifyState = new NotifyStateFile(new File(getDataFolder(), "notify-state.yml"), getLogger());
-        final ServerFacts serverFacts = new BukkitServerFacts(this, startPremiumDetector());
+        final ServerNameFile serverNameFile = new ServerNameFile(new File(getDataFolder(), "server-name.yml"), getLogger());
+        final BukkitServerFacts serverFacts = new BukkitServerFacts(this, startPremiumDetector(), serverNameFile);
 
         // P3: heartbeat - async once shortly after enable, then hourly; also
         // right after a successful verification (see the listener below).
@@ -129,12 +130,15 @@ public class ChatCraftPlugin extends JavaPlugin {
         final VerifyCommand verifyCommand = new VerifyCommand(this, pluginConfig, verificationService);
         final Executor async = task -> Bukkit.getScheduler().runTaskAsynchronously(this, task);
         final Executor mainThread = this::runOnMainThread;
+        final NameReminder nameReminder = new NameReminder(pluginConfig::isListing, serverFacts::name,
+                serverFacts::nameSource);
         final StatusCommand statusCommand = new StatusCommand(heartbeatTask, pluginConfig::getNotifications,
-                credentials, async, mainThread);
+                credentials, async, mainThread, nameReminder);
 
         // Server notifications: commands, and the offers other plugins make through the API.
         final SubscribeCommand subscribeCommand = new SubscribeCommand(notifyService,
-                pluginConfig::getNotifications, pluginConfig::getAddress, serverFacts::name,
+                pluginConfig::getNotifications, pluginConfig::getAddress,
+                () -> serverFacts.nameOr(pluginConfig.getAddress() == null ? "this server" : pluginConfig.getAddress().host),
                 heartbeatTask::isVerified, heartbeatTask::lastNotifyStatus, new LoginCheck(), mainThread,
                 getLogger());
         notifyApi.setOfferHandler(subscribeCommand::offer);
@@ -143,6 +147,9 @@ public class ChatCraftPlugin extends JavaPlugin {
                 () -> System.currentTimeMillis() / 1000, getLogger());
         final AppealCommand appealCommand = new AppealCommand(backendClient, credentials, async, mainThread,
                 getLogger());
+        final NameCommand nameCommand = new NameCommand(serverFacts::name,
+                serverFacts::nameSource, serverNameFile,
+                () -> Bukkit.getScheduler().runTaskAsynchronously(this, heartbeatTask));
         if (getCommand("chatcraft") != null) {
             ChatCraftCommand router = new ChatCraftCommand(getDescription().getVersion(),
                     staffConfig::reportsEnabled, heartbeatTask::isVerified,
@@ -154,7 +161,7 @@ public class ChatCraftPlugin extends JavaPlugin {
                         return names;
                     },
                     verifyCommand, statusCommand, staffCommand, alertCommand,
-                    pluginConfig::getNotifications, subscribeCommand, notifyCommand, appealCommand);
+                    pluginConfig::getNotifications, subscribeCommand, notifyCommand, appealCommand, nameCommand);
             getCommand("chatcraft").setExecutor(router);
             getCommand("chatcraft").setTabCompleter(router);
         } else {
@@ -169,6 +176,12 @@ public class ChatCraftPlugin extends JavaPlugin {
                             public void run() {
                                 // Heartbeat right after a successful verification, async.
                                 Bukkit.getScheduler().runTaskAsynchronously(ChatCraftPlugin.this, heartbeatTask);
+                                java.util.List<org.bukkit.command.CommandSender> admins = new java.util.ArrayList<>();
+                                admins.add(Bukkit.getConsoleSender());
+                                for (Player p : Bukkit.getOnlinePlayers()) {
+                                    if (p.hasPermission(CommandAuth.ADMIN)) admins.add(p);
+                                }
+                                nameReminder.remind(admins);
                             }
                         }));
 
@@ -195,6 +208,10 @@ public class ChatCraftPlugin extends JavaPlugin {
                 joinGuard.schedule(ChatCraftPlugin.this, p);
             }
         }, this);
+
+        if (nameReminder.needed()) {
+            nameReminder.remind(java.util.Collections.singletonList(Bukkit.getConsoleSender()));
+        }
 
         getLogger().info("ChatCraft enabled (listing=" + pluginConfig.isListing()
                 + ", languages=" + pluginConfig.getLanguages()

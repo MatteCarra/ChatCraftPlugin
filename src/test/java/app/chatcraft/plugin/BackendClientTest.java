@@ -320,6 +320,18 @@ public class BackendClientTest {
     }
 
     @Test
+    public void heartbeatParsesTheLatestPluginVersion() throws Exception {
+        responseBody = "{\"listed\":true,\"disabled\":false,\"latestPlugin\":\"1.3.0\"}";
+        assertEquals("1.3.0", client.heartbeat(7, "secretkey", new BackendClient.HeartbeatBody()).latestPlugin);
+    }
+
+    @Test
+    public void heartbeatWithoutLatestPluginParsesToNull() throws Exception {
+        responseBody = "{\"listed\":true,\"disabled\":false}";
+        assertNull(client.heartbeat(7, "secretkey", new BackendClient.HeartbeatBody()).latestPlugin);
+    }
+
+    @Test
     public void heartbeatParsesNotificationsBlock() throws Exception {
         responseBody = "{\"listed\":true,\"disabled\":false,\"notifications\":{"
                 + "\"state\":\"paused\",\"reason\":\"reports\",\"until\":1800000000,\"halfCapsUntil\":null,"

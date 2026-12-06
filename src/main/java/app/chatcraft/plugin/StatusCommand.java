@@ -21,14 +21,16 @@ public class StatusCommand implements CommandExecutor {
     private final CredentialStore credentials;
     private final Executor async;
     private final Executor mainThread;
+    private final NameReminder name;
 
     StatusCommand(HeartbeatTask heartbeat, Supplier<NotifyConfig> notifications, CredentialStore credentials,
-                  Executor async, Executor mainThread) {
+                  Executor async, Executor mainThread, NameReminder name) {
         this.heartbeat = heartbeat;
         this.notifications = notifications;
         this.credentials = credentials;
         this.async = async;
         this.mainThread = mainThread;
+        this.name = name;
     }
 
     @Override
@@ -70,6 +72,10 @@ public class StatusCommand implements CommandExecutor {
         } else {
             Msg.row(sender, "Last heartbeat", Msg.unknown("not sent yet"));
         }
+        String update = heartbeat.updateAvailable();
+        Msg.row(sender, "Plugin", heartbeat.pluginVersion()
+                + (update == null ? "" : " - " + Msg.bad("update available: " + update) + " " + HeartbeatTask.RELEASES_URL));
+        Msg.row(sender, "Name", name.needed() ? Msg.bad(name.statusText()) : name.statusText());
         if (cfg.enabled && verified && heartbeat.lastNotifyStatus() != null) {
             printNotifications(sender, cfg, heartbeat.lastNotifyStatus());
         }

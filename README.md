@@ -32,7 +32,7 @@ Download the jar from GitHub Releases, Hangar, SpigotMC or Modrinth, then:
 1. Drop `ChatCraft-<version>.jar` into your server's `plugins/` folder and
    start the server once (it creates `plugins/ChatCraft/config.yml`).
 2. Optionally edit `plugins/ChatCraft/config.yml`:
-   - `name` — display name in the app (default: your `server.properties` motd)
+   - `name` — the name your server is listed under in the app (2 to 32 characters, no colour codes or emoji). Required for listing: set it here or with `/chatcraft name <text>`; without one the server is not listed
    - `listing: false` — stay verified but stop appearing in the Featured list
    - `languages: [en, pt]` — languages your server is listed under
    - `address: play.example.com:25565` — your public address (used by `/chatcraft verify`)
@@ -42,7 +42,8 @@ Download the jar from GitHub Releases, Hangar, SpigotMC or Modrinth, then:
    The app relays a one-time token to your server; verification completes and the
    plugin stores credentials in `plugins/ChatCraft/credentials.yml`
    (file permissions are set to owner-only, `rw-------`).
-5. Check `/chatcraft status` any time: verified or not, listed or not, and the
+5. Set the name your server is listed under: `name:` in `config.yml` or `/chatcraft name <text>`. Without a valid name the server stays verified but is not listed, and the plugin reminds you until you set one or set `listing: false`.
+6. Check `/chatcraft status` any time (it also tells you when a newer plugin version exists): verified or not, listed or not, and the
    last heartbeat result.
 
 ## What the plugin sends
@@ -127,6 +128,7 @@ keep the plugin enabled.
 | `/chatcraft verify [host[:port]]` | `chatcraft.admin` (ops by default) | Starts verification; prints the link to open in the ChatCraft app |
 | `/chatcraft status` | `chatcraft.admin` (ops by default) | Shows verified/listed state and the last heartbeat result; with notifications on, sends a heartbeat first and adds their state, subscriber counts and sends against the limits |
 | `/chatcraft staff [host[:port]]` | `chatcraft.staff` (ops by default) | Prints the single-use enrolment link (15 min) for a staff phone |
+| `/chatcraft name [text]` | `chatcraft.admin` (ops by default) | Shows or sets the name the server is listed under (a `name` in `config.yml` wins). Without a valid name the server is not listed |
 | `/chatcraft staff list` | `chatcraft.admin` (ops by default) | Lists the enrolled staff phones by name, platform and last seen |
 | `/chatcraft staff remove <name>` | `chatcraft.admin` (ops by default) | Removes a staff member's enrolled devices by name |
 | `/chatcraft alert <text>` | `chatcraft.admin` (ops by default) | Raises a console alert to all enrolled staff devices |

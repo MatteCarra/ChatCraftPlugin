@@ -295,7 +295,8 @@ public class NotifyCommandTest {
     }
 
     private List<String> status() {
-        StatusCommand status = new StatusCommand(heartbeat(), () -> f.config, f.credentials, f.direct, f.direct);
+        StatusCommand status = new StatusCommand(heartbeat(), () -> f.config, f.credentials, f.direct, f.direct,
+                new NameReminder(() -> true, () -> "My Server", () -> "command"));
         Chat console = CommandFixture.console();
         status.onCommand(console.sender, null, "chatcraft", new String[]{"status"});
         return console.lines;
@@ -317,6 +318,26 @@ public class NotifyCommandTest {
         f.backend.heartbeatAnswer.listed = true;
         f.backend.heartbeatAnswer.notifications = s;
         return s;
+    }
+
+    @Test
+    public void statusShowsThePluginVersionAndAvailableUpdate() {
+        answer("active");
+        f.backend.heartbeatAnswer.latestPlugin = "1.3.0";
+        List<String> lines = status();
+        String row = null;
+        for (String line : lines) {
+            if (line.startsWith("  Plugin: ")) row = line;
+        }
+        assertTrue(lines.toString(), row != null && row.contains("1.0.0") && row.contains("update available: 1.3.0")
+                && row.contains("releases/latest"));
+    }
+
+    @Test
+    public void statusShowsTheNameRow() {
+        answer("active");
+        List<String> lines = status();
+        assertTrue(lines.toString(), lines.contains("  Name: My Server (/chatcraft name)"));
     }
 
     @Test

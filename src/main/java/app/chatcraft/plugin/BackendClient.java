@@ -112,6 +112,8 @@ public interface BackendClient {
     class HeartbeatResult {
         public boolean listed;
         public boolean disabled;
+        /** The newest released plugin version the backend knows, or null when the answer has none. */
+        public String latestPlugin;
         /** Null when the answer has none. */
         public NotifyStatus notifications;
     }
@@ -247,6 +249,9 @@ public interface BackendClient {
             HeartbeatResult r = new HeartbeatResult();
             r.listed = res.get("listed").getAsBoolean();
             r.disabled = res.get("disabled").getAsBoolean();
+            com.google.gson.JsonElement latest = res.get("latestPlugin");
+            r.latestPlugin = latest != null && latest.isJsonPrimitive() && latest.getAsJsonPrimitive().isString()
+                    ? latest.getAsString() : null;
             r.notifications = notifyStatus(res.get("notifications"));
             return r;
         }

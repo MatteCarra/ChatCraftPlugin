@@ -32,11 +32,12 @@ final class ChatCraftCommand implements CommandExecutor, TabCompleter {
     private final SubscribeCommand subscribe;
     private final CommandExecutor notify;
     private final CommandExecutor appeal;
+    private final CommandExecutor name;
 
     ChatCraftCommand(String version, BooleanSupplier reportsEnabled, BooleanSupplier verified, Supplier<List<String>> staffNames,
                      CommandExecutor verify, CommandExecutor status, CommandExecutor staff, CommandExecutor alert,
                      Supplier<NotifyConfig> notifications, SubscribeCommand subscribe, CommandExecutor notify,
-                     CommandExecutor appeal) {
+                     CommandExecutor appeal, CommandExecutor name) {
         this.version = version;
         this.reportsEnabled = reportsEnabled;
         this.verified = verified;
@@ -49,6 +50,7 @@ final class ChatCraftCommand implements CommandExecutor, TabCompleter {
         this.subscribe = subscribe;
         this.notify = notify;
         this.appeal = appeal;
+        this.name = name;
     }
 
     @Override
@@ -80,6 +82,7 @@ final class ChatCraftCommand implements CommandExecutor, TabCompleter {
             case "subscribe": return subscribe;
             case "notify": return notify;
             case "appeal": return appeal;
+            case "name": return name;
             default: return null;
         }
     }
@@ -107,7 +110,7 @@ final class ChatCraftCommand implements CommandExecutor, TabCompleter {
         List<String> options = new ArrayList<>();
         if (args.length == 1) {
             options.add("help");
-            for (String sub : new String[]{"verify", "status", "staff", "alert", "subscribe", "notify", "appeal"}) {
+            for (String sub : new String[]{"verify", "status", "staff", "alert", "subscribe", "notify", "appeal", "name"}) {
                 if (sub.equals("subscribe") && !notifications.get().enabled) continue;
                 if (sender.hasPermission(CommandAuth.required(new String[]{sub}))) options.add(sub);
             }

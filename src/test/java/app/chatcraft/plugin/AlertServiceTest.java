@@ -79,6 +79,10 @@ public class AlertServiceTest {
         @Override public String pluginVersion() { return "1.0.0"; }
     }
 
+    private static class NoNameFacts extends TestFacts {
+        @Override public String name() { return null; }
+    }
+
     @Before
     public void setUp() {
         clock = new MutableClock(T0);
@@ -307,5 +311,19 @@ public class AlertServiceTest {
         assertEquals("Reporter", plain.get("from").getAsString());
         assertEquals("Alex", plain.get("target").getAsString());
         assertEquals("griefing the spawn", plain.get("text").getAsString());
+    }
+
+    @Test
+    public void theTitleIsTheServerAddressWhenTheServerHasNoName() throws Exception {
+        AlertService s = new AlertService(registry, push, messenger, new NoNameFacts(),
+                new Addresses.Address(HOST, PORT), staffConfig, clock, perms, names);
+        enroll("Steve", true);
+        s.tryReport(UUID.randomUUID(), "Alex", "griefing", "Reporter");
+        com.google.gson.JsonObject req = new com.google.gson.JsonParser().parse(transport.bodies.get(0)).getAsJsonObject();
+        com.google.gson.JsonObject item = new com.google.gson.JsonParser().parse(req.get("itemsJson").getAsString()).getAsJsonArray().get(0).getAsJsonObject();
+        StaffRegistry.Device dev = registry.all().get(0);
+        com.google.gson.JsonObject plain = PushCrypto.decrypt(dev.pushKey, dev.deviceId,
+                new com.google.gson.JsonParser().parse(item.get("payload").getAsString()).getAsJsonObject());
+        assertEquals(HOST, plain.get("title").getAsString());
     }
 }

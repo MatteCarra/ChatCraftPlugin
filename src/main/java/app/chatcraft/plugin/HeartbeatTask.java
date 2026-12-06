@@ -31,6 +31,7 @@ public class HeartbeatTask implements Runnable {
     /** First heartbeat one second after enable, so the server is listed promptly. */
     public static final long INITIAL_DELAY_TICKS = 20L;
     public static final int PERIOD_MINUTES = 60;
+    static final String RELEASES_URL = "https://github.com/MatteCarra/ChatCraftPlugin/releases/latest";
 
     private final BackendClient backend;
     private final CredentialStore credentials;
@@ -43,6 +44,8 @@ public class HeartbeatTask implements Runnable {
     private volatile BackendClient.HeartbeatResult lastResult;
     private volatile String lastError;
     private volatile long lastRunAtMillis = -1L;
+    /** The newest version already announced, so the hourly heartbeat does not repeat the notice. */
+    private volatile String announcedPlugin;
 
     /** {@code notifications} gives the block to declare, or null for none; see {@link #notifications}. */
     public HeartbeatTask(BackendClient backend, CredentialStore credentials, PluginConfig config, ServerFacts facts,
@@ -121,7 +124,7 @@ public class HeartbeatTask implements Runnable {
             return;
         }
         BackendClient.HeartbeatBody body = new BackendClient.HeartbeatBody();
-        body.name = facts.name();
+        body.name = facts.nameOr(""); // no name: an empty one, and the server is not listed
         body.languages = config.getLanguages();
         body.listing = config.isListing();
         body.premium = facts.premium();
@@ -134,6 +137,7 @@ public class HeartbeatTask implements Runnable {
             lastResult = r;
             lastError = null;
             logger.info("[ChatCraft] heartbeat sent - listed=" + r.listed + ", disabled=" + r.disabled);
+            announceUpdate(r.latestPlugin);
             tellListener(r.notifications);
         } catch (BackendClient.HttpException e) {
             // Never log e.getMessage() here in a way that could echo the key: the
@@ -151,6 +155,27 @@ public class HeartbeatTask implements Runnable {
             lastError = "network error";
             logger.warning("[ChatCraft] heartbeat failed: network error while contacting ChatCraft");
         }
+    }
+
+    private void announceUpdate(String latest) {
+        if (latest == null || latest.equals(announcedPlugin) || !Versions.isNewer(latest, facts.pluginVersion())) {
+            return;
+        }
+        announcedPlugin = latest;
+        logger.info("[ChatCraft] A newer ChatCraft plugin is available: " + latest + " (this server runs "
+                + facts.pluginVersion() + "). " + RELEASES_URL);
+    }
+
+    /** Version of this plugin. */
+    public String pluginVersion() {
+        return facts.pluginVersion();
+    }
+
+    /** The newest version the last heartbeat reported when it is newer than this plugin, else null. */
+    public String updateAvailable() {
+        BackendClient.HeartbeatResult result = lastResult;
+        String latest = result == null ? null : result.latestPlugin;
+        return Versions.isNewer(latest, facts.pluginVersion()) ? latest : null;
     }
 
     private void tellListener(BackendClient.NotifyStatus status) {

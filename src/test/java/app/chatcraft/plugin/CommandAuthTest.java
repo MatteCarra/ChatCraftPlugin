@@ -17,6 +17,7 @@ public class CommandAuthTest {
     public void otherSubcommandsNeedChatcraftAdmin() {
         assertEquals("chatcraft.admin", CommandAuth.required(new String[]{"verify"}));
         assertEquals("chatcraft.admin", CommandAuth.required(new String[]{"status"}));
+        assertEquals("chatcraft.admin", CommandAuth.required(new String[]{"name", "My", "Server"}));
         assertEquals("chatcraft.admin", CommandAuth.required(new String[]{"alert", "hello"}));
         assertEquals("chatcraft.admin", CommandAuth.required(new String[]{"staff", "remove", "Steve"}));
     }

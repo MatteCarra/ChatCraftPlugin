@@ -6,8 +6,17 @@ package app.chatcraft.plugin;
  */
 public interface ServerFacts {
 
-    /** Display name: the {@code name} from config.yml when set, else the server.properties {@code motd}. */
+    /**
+     * Display name the operator chose ({@code name} in config.yml, else the one saved by {@code /chatcraft name}),
+     * or null when there is none or it does not follow {@link ServerNameRule}. A server without a name is not listed.
+     */
     String name();
+
+    /** {@link #name()}, or {@code fallback} when the server has no name. */
+    default String nameOr(String fallback) {
+        String name = name();
+        return name == null ? fallback : name;
+    }
 
     /**
      * Whether the players are premium accounts: {@code Bukkit.getOnlineMode()}, or, behind a proxy where that is

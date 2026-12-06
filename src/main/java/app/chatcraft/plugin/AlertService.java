@@ -145,7 +145,7 @@ public class AlertService {
         }
         // (2) push to every enrolled device, always (the app dedupes by aid)
         JsonObject plaintext = new JsonObject();
-        plaintext.addProperty("title", facts.name());
+        plaintext.addProperty("title", facts.nameOr(address.host));
         String body = a.text.length() > MAX_BODY ? a.text.substring(0, MAX_BODY) : a.text;
         plaintext.addProperty("body", body);
         plaintext.addProperty("kind", "staffAlert");

@@ -1,7 +1,10 @@
 # ChatCraft plugin configuration.
 
-# Display name shown in the app's server list. When empty, the server.properties
-# motd is used.
+# The name your server is listed under in the app. Required for listing: without a valid
+# name the server stays verified but is not shown, and the plugin reminds you. You can also
+# set it in game with /chatcraft name <text>; a name here wins over that one.
+# 2 to 32 characters: letters (any language), digits, single spaces and . - _ ' & ! : + ( ) | ,
+# No colour codes, line breaks or emoji.
 # name: My Server
 
 # Set to false to stop appearing in the app's Featured list (you stay verified).

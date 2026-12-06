@@ -3,41 +3,63 @@ package app.chatcraft.plugin;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.Plugin;
 
-import java.io.File;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.util.List;
+import java.util.function.Supplier;
+import java.util.logging.Logger;
 
 /**
  * {@link ServerFacts} backed by the running Bukkit server:
- * name from config.yml {@code name} or the {@code server.properties} motd,
+ * name from config.yml {@code name} or the one saved by {@code /chatcraft name} (never the motd),
  * premium from {@code Bukkit.getOnlineMode()} and the {@link PremiumDetector}, gameVersion from
  * {@code Bukkit.getBukkitVersion()} (prefix before {@code '-'}), pluginVersion
  * from the plugin description.
  */
 public class BukkitServerFacts implements ServerFacts {
 
-    private static final String FALLBACK_NAME = "Minecraft Server";
-
     private final Plugin plugin;
     private final PremiumDetector premium;
-    private volatile String cachedMotd;
-    private volatile boolean motdRead;
+    private final ServerNameFile nameFile;
+    private final Supplier<String> configuredName;
+    private final Logger logger;
+    /** The invalid config name already warned about, so the hourly heartbeat does not repeat the warning. */
+    private volatile String warnedConfigName;
 
-    BukkitServerFacts(Plugin plugin, PremiumDetector premium) {
+    BukkitServerFacts(Plugin plugin, PremiumDetector premium, ServerNameFile nameFile) {
+        this(plugin, premium, nameFile, () -> plugin.getConfig().getString("name"), plugin.getLogger());
+    }
+
+    BukkitServerFacts(Plugin plugin, PremiumDetector premium, ServerNameFile nameFile,
+                      Supplier<String> configuredName, Logger logger) {
         this.plugin = plugin;
         this.premium = premium;
+        this.nameFile = nameFile;
+        this.configuredName = configuredName;
+        this.logger = logger;
     }
 
     @Override
     public String name() {
-        String configured = plugin.getConfig().getString("name");
+        String configured = configuredName.get();
         if (configured != null && !configured.trim().isEmpty()) {
-            return configured.trim();
+            ServerNameRule.Result r = ServerNameRule.check(configured.trim());
+            if (r.ok()) {
+                return r.name;
+            }
+            if (!configured.equals(warnedConfigName)) {
+                warnedConfigName = configured;
+                logger.warning("[ChatCraft] the 'name' in config.yml is not valid (" + r.reason
+                        + ") and is ignored. Fix it, or remove it and run /chatcraft name <text>.");
+            }
         }
-        String motd = motd();
-        return motd != null && !motd.isEmpty() ? motd : FALLBACK_NAME;
+        return nameFile.load();
+    }
+
+    /** Where the current name comes from: {@code "config"}, {@code "command"}, or null when there is none. */
+    public String nameSource() {
+        String configured = configuredName.get();
+        if (configured != null && ServerNameRule.check(configured.trim()).ok()) {
+            return "config";
+        }
+        return nameFile.load() != null ? "command" : null;
     }
 
     @Override
@@ -59,36 +81,5 @@ public class BukkitServerFacts implements ServerFacts {
     public String pluginVersion() {
         String v = plugin.getDescription().getVersion();
         return v == null ? "unknown" : v;
-    }
-
-    /** The {@code motd} line of {@code server.properties} in the server root, colour codes stripped. */
-    private String motd() {
-        if (!motdRead) {
-            cachedMotd = readMotd(new File("server.properties"));
-            motdRead = true;
-        }
-        return cachedMotd;
-    }
-
-    private static String readMotd(File file) {
-        try {
-            if (!file.isFile()) {
-                return null;
-            }
-            List<String> lines = Files.readAllLines(file.toPath(), StandardCharsets.UTF_8);
-            for (String line : lines) {
-                if (line.startsWith("motd=")) {
-                    return stripColorCodes(line.substring("motd=".length()).trim());
-                }
-            }
-        } catch (IOException ignored) {
-            // fall through: no motd available
-        }
-        return null;
-    }
-
-    /** Removes Minecraft colour/format codes ({@code &} and {@code §} followed by a code char). */
-    private static String stripColorCodes(String s) {
-        return s.replaceAll("(?i)[&\u00A7][0-9A-FK-OR]", "");
     }
 }

@@ -114,9 +114,11 @@ public class HeartbeatTaskTest {
 
     /** Fixed ServerFacts for the tests. */
     private static class FakeFacts implements ServerFacts {
+        String name = "Test Server";
+
         @Override
         public String name() {
-            return "Test Server";
+            return name;
         }
 
         @Override
@@ -250,6 +252,61 @@ public class HeartbeatTaskTest {
             t.put("permission", permission);
         }
         return t;
+    }
+
+    private int noticesFor(String version) {
+        int n = 0;
+        for (LogRecord r : logCapture.records) {
+            if (r.getMessage() != null && r.getMessage().contains("newer ChatCraft plugin") && r.getMessage().contains(version)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    @Test
+    public void aNewerPluginIsAnnouncedOncePerVersion() {
+        HeartbeatTask task = newTask(config(true, Arrays.asList("en"), Arrays.asList("https://vote.example.com")));
+        backend.heartbeatResult.latestPlugin = "1.3.0";
+        task.run();
+        task.run();
+        assertEquals(1, noticesFor("1.3.0"));
+        backend.heartbeatResult.latestPlugin = "1.4.0";
+        task.run();
+        assertEquals(1, noticesFor("1.4.0"));
+        assertEquals(1, noticesFor("1.3.0"));
+    }
+
+    @Test
+    public void noNoticeWhenTheRunningVersionIsCurrentOrNewer() {
+        HeartbeatTask task = newTask(config(true, Arrays.asList("en"), Arrays.asList("https://vote.example.com")));
+        backend.heartbeatResult.latestPlugin = "1.0.0";
+        task.run();
+        backend.heartbeatResult.latestPlugin = "0.9.0";
+        task.run();
+        backend.heartbeatResult.latestPlugin = "not-a-version";
+        task.run();
+        backend.heartbeatResult.latestPlugin = null;
+        task.run();
+        for (LogRecord r : logCapture.records) {
+            assertFalse(r.getMessage(), r.getMessage() != null && r.getMessage().contains("newer ChatCraft plugin"));
+        }
+    }
+
+    @Test
+    public void aServerWithoutANameSendsAnEmptyNameAndStillExactlyTheSevenFields() {
+        FakeFacts facts = new FakeFacts();
+        facts.name = null;
+        HeartbeatTask task = new HeartbeatTask(backend, store, config(true, Arrays.asList("en"),
+                Arrays.asList("https://vote.example.com")), facts, logger,
+                () -> null);
+        task.run();
+
+        JsonObject sent = backend.lastBody.toJson();
+        assertEquals("", sent.get("name").getAsString());
+        assertEquals(new HashSet<String>(Arrays.asList(
+                        "name", "languages", "listing", "premium", "gameVersion", "pluginVersion", "voteLinks")),
+                keysOf(sent));
     }
 
     @Test
