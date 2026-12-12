@@ -150,6 +150,7 @@ public class ChatCraftPlugin extends JavaPlugin {
         final NameCommand nameCommand = new NameCommand(serverFacts::name,
                 serverFacts::nameSource, serverNameFile,
                 () -> Bukkit.getScheduler().runTaskAsynchronously(this, heartbeatTask));
+        final PromoteCommand promoteCommand = new PromoteCommand(pluginConfig, credentials, Clock.systemUTC(), getLogger());
         if (getCommand("chatcraft") != null) {
             ChatCraftCommand router = new ChatCraftCommand(getDescription().getVersion(),
                     staffConfig::reportsEnabled, heartbeatTask::isVerified,
@@ -161,7 +162,7 @@ public class ChatCraftPlugin extends JavaPlugin {
                         return names;
                     },
                     verifyCommand, statusCommand, staffCommand, alertCommand,
-                    pluginConfig::getNotifications, subscribeCommand, notifyCommand, appealCommand, nameCommand);
+                    pluginConfig::getNotifications, subscribeCommand, notifyCommand, appealCommand, nameCommand, promoteCommand);
             getCommand("chatcraft").setExecutor(router);
             getCommand("chatcraft").setTabCompleter(router);
         } else {

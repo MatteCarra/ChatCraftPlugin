@@ -127,6 +127,7 @@ keep the plugin enabled.
 | `/chatcraft` or `/chatcraft help` | everyone | Lists only the commands the sender may use (click one to type it), with a hint when the server is not verified yet |
 | `/chatcraft verify [host[:port]]` | `chatcraft.admin` (ops by default) | Starts verification; prints the link to open in the ChatCraft app |
 | `/chatcraft status` | `chatcraft.admin` (ops by default) | Shows verified/listed state and the last heartbeat result; with notifications on, sends a heartbeat first and adds their state, subscriber counts and sends against the limits |
+| `/chatcraft promote [host[:port]]` | `chatcraft.admin` (ops by default) | Prints a link to check and promote this server on chatcraft.app (sends nothing over the network; verified servers include a signed `pv` token) |
 | `/chatcraft staff [host[:port]]` | `chatcraft.staff` (ops by default) | Prints the single-use enrolment link (15 min) for a staff phone |
 | `/chatcraft name [text]` | `chatcraft.admin` (ops by default) | Shows or sets the name the server is listed under (a `name` in `config.yml` wins). Without a valid name the server is not listed |
 | `/chatcraft staff list` | `chatcraft.admin` (ops by default) | Lists the enrolled staff phones by name, platform and last seen |

@@ -21,7 +21,8 @@ public class HelpPageTest {
     @Test
     public void adminSeesEverything() {
         List<String> u = usages(true, CommandAuth.ADMIN, CommandAuth.STAFF, CommandAuth.NOTIFY, CommandAuth.SUBSCRIBE);
-        assertEquals(14, u.size());
+        assertEquals(15, u.size());
+        assertTrue(u.contains("/chatcraft promote [host[:port]]"));
         assertTrue(u.contains("/chatcraft name [text]"));
         assertTrue(u.contains("/chatcraft staff list"));
     }

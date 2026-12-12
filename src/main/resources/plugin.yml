@@ -13,7 +13,7 @@ commands:
     usage: /report <player> [reason]
 permissions:
   chatcraft.admin:
-    description: /chatcraft verify, status, alert, appeal, notify rotate and staff removal (server operators by default).
+    description: /chatcraft verify, status, promote, name, alert, appeal, notify rotate and staff removal (server operators by default).
     default: op
   chatcraft.subscribe:
     description: /chatcraft subscribe, to get this server's notifications on your phone (everyone by default).

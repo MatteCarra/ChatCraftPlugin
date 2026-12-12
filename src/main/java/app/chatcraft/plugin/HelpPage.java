@@ -33,6 +33,8 @@ final class HelpPage {
                 "Prove you own this server to get it listed in the ChatCraft app", CommandAuth.ADMIN));
         all.add(new Entry("/chatcraft status", "/chatcraft status",
                 "Show whether the server is verified and listed", CommandAuth.ADMIN));
+        all.add(new Entry("/chatcraft promote [host[:port]]", "/chatcraft promote",
+                "Get a link to promote this server in the ChatCraft app", CommandAuth.ADMIN));
         all.add(new Entry("/chatcraft name [text]", "/chatcraft name ",
                 "Set the name this server is listed under in the ChatCraft app", CommandAuth.ADMIN));
         all.add(new Entry("/chatcraft staff [host[:port]]", "/chatcraft staff",

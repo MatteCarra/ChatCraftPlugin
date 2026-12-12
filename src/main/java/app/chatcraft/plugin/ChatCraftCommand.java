@@ -33,11 +33,12 @@ final class ChatCraftCommand implements CommandExecutor, TabCompleter {
     private final CommandExecutor notify;
     private final CommandExecutor appeal;
     private final CommandExecutor name;
+    private final CommandExecutor promote;
 
     ChatCraftCommand(String version, BooleanSupplier reportsEnabled, BooleanSupplier verified, Supplier<List<String>> staffNames,
                      CommandExecutor verify, CommandExecutor status, CommandExecutor staff, CommandExecutor alert,
                      Supplier<NotifyConfig> notifications, SubscribeCommand subscribe, CommandExecutor notify,
-                     CommandExecutor appeal, CommandExecutor name) {
+                     CommandExecutor appeal, CommandExecutor name, CommandExecutor promote) {
         this.version = version;
         this.reportsEnabled = reportsEnabled;
         this.verified = verified;
@@ -51,6 +52,7 @@ final class ChatCraftCommand implements CommandExecutor, TabCompleter {
         this.notify = notify;
         this.appeal = appeal;
         this.name = name;
+        this.promote = promote;
     }
 
     @Override
@@ -83,6 +85,7 @@ final class ChatCraftCommand implements CommandExecutor, TabCompleter {
             case "notify": return notify;
             case "appeal": return appeal;
             case "name": return name;
+            case "promote": return promote;
             default: return null;
         }
     }
@@ -110,7 +113,7 @@ final class ChatCraftCommand implements CommandExecutor, TabCompleter {
         List<String> options = new ArrayList<>();
         if (args.length == 1) {
             options.add("help");
-            for (String sub : new String[]{"verify", "status", "staff", "alert", "subscribe", "notify", "appeal", "name"}) {
+            for (String sub : new String[]{"verify", "status", "promote", "staff", "alert", "subscribe", "notify", "appeal", "name"}) {
                 if (sub.equals("subscribe") && !notifications.get().enabled) continue;
                 if (sender.hasPermission(CommandAuth.required(new String[]{sub}))) options.add(sub);
             }
