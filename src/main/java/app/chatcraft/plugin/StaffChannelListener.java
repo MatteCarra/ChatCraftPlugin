@@ -1,5 +1,6 @@
 package app.chatcraft.plugin;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.bukkit.entity.Player;
@@ -45,8 +46,10 @@ public class StaffChannelListener implements PluginMessageListener {
         if (message == null || message.length == 0 || message.length > MAX_BYTES) return;
         JsonObject msg;
         try {
-            msg = new JsonParser().parse(new String(message, StandardCharsets.UTF_8)).getAsJsonObject();
-        } catch (Exception e) {
+            JsonElement parsed = new JsonParser().parse(new String(message, StandardCharsets.UTF_8));
+            if (!parsed.isJsonObject()) return;
+            msg = parsed.getAsJsonObject();
+        } catch (Exception | StackOverflowError e) {
             return;
         }
         JsonObject reply = handle(service, player.getUniqueId(), player.getName(), player.hasPermission(CommandAuth.STAFF), msg);
