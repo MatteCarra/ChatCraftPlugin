@@ -22,15 +22,17 @@ public class StatusCommand implements CommandExecutor {
     private final Executor async;
     private final Executor mainThread;
     private final NameReminder name;
+    private final DirectivesState directives;
 
     StatusCommand(HeartbeatTask heartbeat, Supplier<NotifyConfig> notifications, CredentialStore credentials,
-                  Executor async, Executor mainThread, NameReminder name) {
+                  Executor async, Executor mainThread, NameReminder name, DirectivesState directives) {
         this.heartbeat = heartbeat;
         this.notifications = notifications;
         this.credentials = credentials;
         this.async = async;
         this.mainThread = mainThread;
         this.name = name;
+        this.directives = directives;
     }
 
     @Override
@@ -76,6 +78,7 @@ public class StatusCommand implements CommandExecutor {
         Msg.row(sender, "Plugin", heartbeat.pluginVersion()
                 + (update == null ? "" : " - " + Msg.bad("update available: " + update) + " " + HeartbeatTask.RELEASES_URL));
         Msg.row(sender, "Name", name.needed() ? Msg.bad(name.statusText()) : name.statusText());
+        Msg.row(sender, "Join message", directives.statusText());
         if (cfg.enabled && verified && heartbeat.lastNotifyStatus() != null) {
             printNotifications(sender, cfg, heartbeat.lastNotifyStatus());
         }

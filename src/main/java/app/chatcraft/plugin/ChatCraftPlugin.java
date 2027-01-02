@@ -132,8 +132,11 @@ public class ChatCraftPlugin extends JavaPlugin {
         final Executor mainThread = this::runOnMainThread;
         final NameReminder nameReminder = new NameReminder(pluginConfig::isListing, serverFacts::name,
                 serverFacts::nameSource);
+        final DirectivesFile directivesFile = new DirectivesFile(new File(getDataFolder(), "directives.yml"), getLogger());
+        final DirectivesState directivesState = new DirectivesState(
+                () -> DirectivesState.readJoinAnnouncement(new BukkitConfigSource(getConfig())), directivesFile);
         final StatusCommand statusCommand = new StatusCommand(heartbeatTask, pluginConfig::getNotifications,
-                credentials, async, mainThread, nameReminder);
+                credentials, async, mainThread, nameReminder, directivesState);
 
         // Server notifications: commands, and the offers other plugins make through the API.
         final SubscribeCommand subscribeCommand = new SubscribeCommand(notifyService,
@@ -150,6 +153,7 @@ public class ChatCraftPlugin extends JavaPlugin {
         final NameCommand nameCommand = new NameCommand(serverFacts::name,
                 serverFacts::nameSource, serverNameFile,
                 () -> Bukkit.getScheduler().runTaskAsynchronously(this, heartbeatTask));
+        final DirectivesCommand directivesCommand = new DirectivesCommand(directivesState, directivesFile, () -> {});
         if (getCommand("chatcraft") != null) {
             ChatCraftCommand router = new ChatCraftCommand(getDescription().getVersion(),
                     staffConfig::reportsEnabled, heartbeatTask::isVerified,
@@ -161,7 +165,8 @@ public class ChatCraftPlugin extends JavaPlugin {
                         return names;
                     },
                     verifyCommand, statusCommand, staffCommand, alertCommand,
-                    pluginConfig::getNotifications, subscribeCommand, notifyCommand, appealCommand, nameCommand);
+                    pluginConfig::getNotifications, subscribeCommand, notifyCommand, appealCommand, nameCommand,
+                    directivesCommand);
             getCommand("chatcraft").setExecutor(router);
             getCommand("chatcraft").setTabCompleter(router);
         } else {

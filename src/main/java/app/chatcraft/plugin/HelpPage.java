@@ -35,6 +35,8 @@ final class HelpPage {
                 "Show whether the server is verified and listed", CommandAuth.ADMIN));
         all.add(new Entry("/chatcraft name [text]", "/chatcraft name ",
                 "Set the name this server is listed under in the ChatCraft app", CommandAuth.ADMIN));
+        all.add(new Entry("/chatcraft directives join-announcement <on|off>", "/chatcraft directives join-announcement ",
+                "Allow or suppress the app's automatic join announcement", CommandAuth.ADMIN));
         all.add(new Entry("/chatcraft staff [host[:port]]", "/chatcraft staff",
                 "Get a link to enrol your phone for staff alerts", CommandAuth.STAFF));
         all.add(new Entry("/chatcraft staff list", "/chatcraft staff list",

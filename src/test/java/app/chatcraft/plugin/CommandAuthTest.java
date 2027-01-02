@@ -18,6 +18,8 @@ public class CommandAuthTest {
         assertEquals("chatcraft.admin", CommandAuth.required(new String[]{"verify"}));
         assertEquals("chatcraft.admin", CommandAuth.required(new String[]{"status"}));
         assertEquals("chatcraft.admin", CommandAuth.required(new String[]{"name", "My", "Server"}));
+        assertEquals("chatcraft.admin", CommandAuth.required(new String[]{"directives"}));
+        assertEquals("chatcraft.admin", CommandAuth.required(new String[]{"directives", "join-announcement", "on"}));
         assertEquals("chatcraft.admin", CommandAuth.required(new String[]{"alert", "hello"}));
         assertEquals("chatcraft.admin", CommandAuth.required(new String[]{"staff", "remove", "Steve"}));
     }
