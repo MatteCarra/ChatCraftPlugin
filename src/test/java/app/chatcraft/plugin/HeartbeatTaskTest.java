@@ -8,6 +8,7 @@ import org.junit.Test;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -215,9 +216,12 @@ public class HeartbeatTaskTest {
         store.saved = new CredentialStore.Credentials(7, "secret-key");
     }
 
+    private String joinAnnouncementDirective = "off";
+
     private HeartbeatTask newTask(PluginConfig config) {
         return new HeartbeatTask(backend, store, config, new FakeFacts(), logger,
-                HeartbeatTask.notifications(store, config.getNotifications(), logger));
+                HeartbeatTask.notifications(store, config.getNotifications(), logger),
+                () -> Collections.singletonMap("join_announcement", joinAnnouncementDirective));
     }
 
     /** A config with one open and one restricted topic. */
@@ -294,23 +298,28 @@ public class HeartbeatTaskTest {
     }
 
     @Test
-    public void aServerWithoutANameSendsAnEmptyNameAndStillExactlyTheSevenFields() {
+    public void aServerWithoutANameSendsAnEmptyNameAndStillExactlyThePinnedFields() {
         FakeFacts facts = new FakeFacts();
         facts.name = null;
         HeartbeatTask task = new HeartbeatTask(backend, store, config(true, Arrays.asList("en"),
                 Arrays.asList("https://vote.example.com")), facts, logger,
-                () -> null);
+                () -> null,
+                () -> Collections.singletonMap("join_announcement", "off"));
         task.run();
 
         JsonObject sent = backend.lastBody.toJson();
         assertEquals("", sent.get("name").getAsString());
         assertEquals(new HashSet<String>(Arrays.asList(
-                        "name", "languages", "listing", "premium", "gameVersion", "pluginVersion", "voteLinks")),
+                        "name", "languages", "listing", "premium", "gameVersion", "pluginVersion", "voteLinks",
+                        "directives")),
                 keysOf(sent));
+        JsonObject directives = sent.getAsJsonObject("directives");
+        assertEquals(Collections.singleton("join_announcement"), keysOf(directives));
+        assertEquals("off", directives.get("join_announcement").getAsString());
     }
 
     @Test
-    public void bodyWithoutNotificationsHasExactlyTheStage1Fields() {
+    public void bodyWithoutNotificationsHasExactlyThePinnedFields() {
         PluginConfig config = config(true, Arrays.asList("en", "pt"),
                 Arrays.asList("https://vote.example.com"));
         HeartbeatTask task = newTask(config);
@@ -325,7 +334,8 @@ public class HeartbeatTaskTest {
         // Exactly the allowed fields of the Contracts table - nothing else may
         // ever be sent, so player data cannot leak in later.
         assertEquals(new HashSet<String>(Arrays.asList(
-                        "name", "languages", "listing", "premium", "gameVersion", "pluginVersion", "voteLinks")),
+                        "name", "languages", "listing", "premium", "gameVersion", "pluginVersion", "voteLinks",
+                        "directives")),
                 keysOf(sent));
         assertEquals("Test Server", sent.get("name").getAsString());
         assertEquals("en", sent.getAsJsonArray("languages").get(0).getAsString());
@@ -335,6 +345,20 @@ public class HeartbeatTaskTest {
         assertEquals("1.8.8", sent.get("gameVersion").getAsString());
         assertEquals("1.0.0", sent.get("pluginVersion").getAsString());
         assertEquals("https://vote.example.com", sent.getAsJsonArray("voteLinks").get(0).getAsString());
+        JsonObject directives = sent.getAsJsonObject("directives");
+        assertEquals(Collections.singleton("join_announcement"), keysOf(directives));
+        assertEquals("off", directives.get("join_announcement").getAsString());
+    }
+
+    @Test
+    public void bodySendsJoinAnnouncementOnWhenEnabled() {
+        joinAnnouncementDirective = "on";
+        HeartbeatTask task = newTask(config(true, Arrays.asList("en"), Collections.<String>emptyList()));
+        task.run();
+
+        JsonObject directives = backend.lastBody.toJson().getAsJsonObject("directives");
+        assertEquals(Collections.singleton("join_announcement"), keysOf(directives));
+        assertEquals("on", directives.get("join_announcement").getAsString());
     }
 
     @Test
@@ -419,7 +443,10 @@ public class HeartbeatTaskTest {
 
         JsonObject sent = backend.lastBody.toJson();
         assertEquals(new HashSet<String>(Arrays.asList("name", "languages", "listing", "premium", "gameVersion",
-                "pluginVersion", "voteLinks", "notifications")), keysOf(sent));
+                "pluginVersion", "voteLinks", "notifications", "directives")), keysOf(sent));
+        JsonObject directives = sent.getAsJsonObject("directives");
+        assertEquals(Collections.singleton("join_announcement"), keysOf(directives));
+        assertEquals("off", directives.get("join_announcement").getAsString());
         JsonObject block = sent.getAsJsonObject("notifications");
         assertEquals(new HashSet<String>(Arrays.asList("topics", "personal")), keysOf(block));
         assertTrue(block.get("personal").getAsBoolean());

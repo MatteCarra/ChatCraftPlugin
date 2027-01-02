@@ -4,6 +4,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.plugin.Plugin;
 
 import java.io.IOException;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
@@ -39,6 +40,7 @@ public class HeartbeatTask implements Runnable {
     private final ServerFacts facts;
     private final Logger logger;
     private final Supplier<BackendClient.NotifyBlock> notifications;
+    private final Supplier<Map<String, String>> directives;
     private volatile Consumer<BackendClient.NotifyStatus> notifyListener;
 
     private volatile BackendClient.HeartbeatResult lastResult;
@@ -50,10 +52,20 @@ public class HeartbeatTask implements Runnable {
     /** {@code notifications} gives the block to declare, or null for none; see {@link #notifications}. */
     public HeartbeatTask(BackendClient backend, CredentialStore credentials, PluginConfig config, ServerFacts facts,
                          Logger logger, Supplier<BackendClient.NotifyBlock> notifications) {
+        this(backend, credentials, config, facts, logger, notifications, () -> null);
+    }
+
+    /**
+     * {@code notifications} gives the block to declare, or null for none; {@code directives} gives the
+     * directives map to declare (e.g. {@code join_announcement}), or null/empty for none.
+     */
+    public HeartbeatTask(BackendClient backend, CredentialStore credentials, PluginConfig config, ServerFacts facts,
+                         Logger logger, Supplier<BackendClient.NotifyBlock> notifications,
+                         Supplier<Map<String, String>> directives) {
         if (backend == null || credentials == null || config == null || facts == null || logger == null
-                || notifications == null) {
+                || notifications == null || directives == null) {
             throw new IllegalArgumentException(
-                    "backend, credentials, config, facts, logger and notifications are required");
+                    "backend, credentials, config, facts, logger, notifications and directives are required");
         }
         this.backend = backend;
         this.credentials = credentials;
@@ -61,6 +73,7 @@ public class HeartbeatTask implements Runnable {
         this.facts = facts;
         this.logger = logger;
         this.notifications = notifications;
+        this.directives = directives;
     }
 
     /**
@@ -132,6 +145,7 @@ public class HeartbeatTask implements Runnable {
         body.pluginVersion = facts.pluginVersion();
         body.voteLinks = config.getVoteLinks();
         body.notifications = notifications.get();
+        body.directives = directives.get();
         try {
             BackendClient.HeartbeatResult r = backend.heartbeat(creds.affiliationId, creds.key, body);
             lastResult = r;

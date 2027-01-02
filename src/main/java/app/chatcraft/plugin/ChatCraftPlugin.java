@@ -44,6 +44,7 @@ public class ChatCraftPlugin extends JavaPlugin {
     private NotifyService notifyService;
     private NotifyApi notifyApi;
     private String notifyChannel;
+    private String directivesChannel;
     /** The only instance: it owns notify-state.yml. */
     private NotifyStateFile notifyState;
 
@@ -67,12 +68,16 @@ public class ChatCraftPlugin extends JavaPlugin {
         notifyState = new NotifyStateFile(new File(getDataFolder(), "notify-state.yml"), getLogger());
         final ServerNameFile serverNameFile = new ServerNameFile(new File(getDataFolder(), "server-name.yml"), getLogger());
         final BukkitServerFacts serverFacts = new BukkitServerFacts(this, startPremiumDetector(), serverNameFile);
+        final DirectivesFile directivesFile = new DirectivesFile(new File(getDataFolder(), "directives.yml"), getLogger());
+        final DirectivesState directivesState = new DirectivesState(
+                () -> DirectivesState.readJoinAnnouncement(new BukkitConfigSource(getConfig())), directivesFile);
 
         // P3: heartbeat - async once shortly after enable, then hourly; also
         // right after a successful verification (see the listener below).
         heartbeatTask = new HeartbeatTask(backendClient, credentials, pluginConfig,
                 serverFacts, getLogger(),
-                HeartbeatTask.notifications(credentials, pluginConfig.getNotifications(), getLogger()));
+                HeartbeatTask.notifications(credentials, pluginConfig.getNotifications(), getLogger()),
+                directivesState::heartbeatDirectives);
         heartbeatTask.start(this);
         startNotifications(credentials);
 
@@ -132,9 +137,6 @@ public class ChatCraftPlugin extends JavaPlugin {
         final Executor mainThread = this::runOnMainThread;
         final NameReminder nameReminder = new NameReminder(pluginConfig::isListing, serverFacts::name,
                 serverFacts::nameSource);
-        final DirectivesFile directivesFile = new DirectivesFile(new File(getDataFolder(), "directives.yml"), getLogger());
-        final DirectivesState directivesState = new DirectivesState(
-                () -> DirectivesState.readJoinAnnouncement(new BukkitConfigSource(getConfig())), directivesFile);
         final StatusCommand statusCommand = new StatusCommand(heartbeatTask, pluginConfig::getNotifications,
                 credentials, async, mainThread, nameReminder, directivesState);
 
@@ -153,7 +155,13 @@ public class ChatCraftPlugin extends JavaPlugin {
         final NameCommand nameCommand = new NameCommand(serverFacts::name,
                 serverFacts::nameSource, serverNameFile,
                 () -> Bukkit.getScheduler().runTaskAsynchronously(this, heartbeatTask));
-        final DirectivesCommand directivesCommand = new DirectivesCommand(directivesState, directivesFile, () -> {});
+        directivesChannel = DirectivesChannelListener.channelNameFor(Bukkit.getBukkitVersion());
+        final DirectivesChannelListener directivesListener = new DirectivesChannelListener(
+                this, directivesState, directivesChannel);
+        final DirectivesCommand directivesCommand = new DirectivesCommand(directivesState, directivesFile, () -> {
+            directivesListener.broadcast(Bukkit.getOnlinePlayers());
+            Bukkit.getScheduler().runTaskAsynchronously(this, heartbeatTask);
+        });
         if (getCommand("chatcraft") != null) {
             ChatCraftCommand router = new ChatCraftCommand(getDescription().getVersion(),
                     staffConfig::reportsEnabled, heartbeatTask::isVerified,
@@ -194,6 +202,11 @@ public class ChatCraftPlugin extends JavaPlugin {
         StaffChannelListener staffListener = new StaffChannelListener(this, staffService, getLogger(), staffChannel);
         getServer().getMessenger().registerIncomingPluginChannel(this, staffChannel, staffListener);
         getServer().getMessenger().registerOutgoingPluginChannel(this, staffChannel);
+
+        // Server directives: registered unconditionally (works without verification).
+        getServer().getMessenger().registerIncomingPluginChannel(this, directivesChannel, directivesListener);
+        getServer().getMessenger().registerOutgoingPluginChannel(this, directivesChannel);
+        Bukkit.getPluginManager().registerEvents(directivesListener, this);
 
         // A join refreshes lastSeen immediately; the permission-based device removal runs
         // deferred (StaffJoinGuard) — a join-tick permission read can be transiently false.
@@ -345,6 +358,10 @@ public class ChatCraftPlugin extends JavaPlugin {
         if (staffChannel != null) {
             getServer().getMessenger().unregisterIncomingPluginChannel(this, staffChannel);
             getServer().getMessenger().unregisterOutgoingPluginChannel(this, staffChannel);
+        }
+        if (directivesChannel != null) {
+            getServer().getMessenger().unregisterIncomingPluginChannel(this, directivesChannel);
+            getServer().getMessenger().unregisterOutgoingPluginChannel(this, directivesChannel);
         }
     }
 
