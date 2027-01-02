@@ -33,11 +33,12 @@ final class ChatCraftCommand implements CommandExecutor, TabCompleter {
     private final CommandExecutor notify;
     private final CommandExecutor appeal;
     private final CommandExecutor name;
+    private final CommandExecutor directives;
 
     ChatCraftCommand(String version, BooleanSupplier reportsEnabled, BooleanSupplier verified, Supplier<List<String>> staffNames,
                      CommandExecutor verify, CommandExecutor status, CommandExecutor staff, CommandExecutor alert,
                      Supplier<NotifyConfig> notifications, SubscribeCommand subscribe, CommandExecutor notify,
-                     CommandExecutor appeal, CommandExecutor name) {
+                     CommandExecutor appeal, CommandExecutor name, CommandExecutor directives) {
         this.version = version;
         this.reportsEnabled = reportsEnabled;
         this.verified = verified;
@@ -51,6 +52,7 @@ final class ChatCraftCommand implements CommandExecutor, TabCompleter {
         this.notify = notify;
         this.appeal = appeal;
         this.name = name;
+        this.directives = directives;
     }
 
     @Override
@@ -83,6 +85,7 @@ final class ChatCraftCommand implements CommandExecutor, TabCompleter {
             case "notify": return notify;
             case "appeal": return appeal;
             case "name": return name;
+            case "directives": return directives;
             default: return null;
         }
     }
@@ -110,10 +113,16 @@ final class ChatCraftCommand implements CommandExecutor, TabCompleter {
         List<String> options = new ArrayList<>();
         if (args.length == 1) {
             options.add("help");
-            for (String sub : new String[]{"verify", "status", "staff", "alert", "subscribe", "notify", "appeal", "name"}) {
+            for (String sub : new String[]{"verify", "status", "staff", "alert", "subscribe", "notify", "appeal", "name", "directives"}) {
                 if (sub.equals("subscribe") && !notifications.get().enabled) continue;
                 if (sender.hasPermission(CommandAuth.required(new String[]{sub}))) options.add(sub);
             }
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("directives") && sender.hasPermission(CommandAuth.ADMIN)) {
+            options.add("join-announcement");
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("directives")
+                && args[1].equalsIgnoreCase("join-announcement") && sender.hasPermission(CommandAuth.ADMIN)) {
+            options.add("on");
+            options.add("off");
         } else if (args.length == 2 && args[0].equalsIgnoreCase("staff") && sender.hasPermission(CommandAuth.ADMIN)) {
             options.add("list");
             options.add("remove");

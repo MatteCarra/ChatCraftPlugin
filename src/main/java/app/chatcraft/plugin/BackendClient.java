@@ -18,6 +18,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -129,6 +130,8 @@ public interface BackendClient {
         public List<String> voteLinks = new ArrayList<String>();
         /** Null leaves the key out of the body. */
         public NotifyBlock notifications;
+        /** Null or empty leaves the key out of the body. */
+        public Map<String, String> directives;
 
         public JsonObject toJson() {
             JsonObject o = new JsonObject();
@@ -160,6 +163,17 @@ public interface BackendClient {
                 block.add("topics", topics);
                 block.addProperty("personal", notifications.personal);
                 o.add("notifications", block);
+            }
+            if (directives != null && !directives.isEmpty()) {
+                JsonObject dir = new JsonObject();
+                for (Map.Entry<String, String> entry : directives.entrySet()) {
+                    if (entry.getKey() != null && entry.getValue() != null) {
+                        dir.addProperty(entry.getKey(), entry.getValue());
+                    }
+                }
+                if (dir.entrySet().size() > 0) {
+                    o.add("directives", dir);
+                }
             }
             return o;
         }

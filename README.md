@@ -17,12 +17,15 @@
 - **A free Featured spot in the app's server list**, shown to players whose language matches yours, plus up to
   3 **vote links** in the app. No payment, no ads on your side.
   [Install](#install)
+- **Server directives (zero setup, no verification required):** control ChatCraft client behaviour on your server,
+  starting with disabling the app's automatic join announcement by default just by installing the plugin.
+  [Details](#server-directives)
 
 **Open source (Apache-2.0), unobfuscated Java 8 jar, nothing bundled.** The hourly heartbeat never carries player
 names, player counts or chat; staff alerts and player notifications travel end-to-end encrypted, and ChatCraft
 never stores or needs notification content. Everything the plugin sends is listed under
 [What the plugin sends](#what-the-plugin-sends), and an automated test pins the heartbeat to exactly the listed
-fields (seven, plus the `notifications` block when you turn notifications on). Network calls run on a background thread and never stall the server thread. Verification takes about a
+fields (eight, plus the `notifications` block when you turn notifications on). Network calls run on a background thread and never stall the server thread. Verification takes about a
 minute and needs no web account.
 
 ## Install
@@ -48,11 +51,11 @@ Download the jar from GitHub Releases, Hangar, SpigotMC or Modrinth, then:
 
 ## What the plugin sends
 
-Every 60 minutes (and once at startup and right after a successful
-verification; with phone notifications on, also on `/chatcraft status` and after
-`/chatcraft notify rotate`) the plugin sends one HTTPS heartbeat to
-`https://api.chatcraft.app/owner/v1/heartbeat` with exactly these fields —
-**nothing else, no player data**:
+Every 60 minutes (and once at startup, right after a successful verification,
+and when `/chatcraft directives` changes a setting; with phone notifications on,
+also on `/chatcraft status` and after `/chatcraft notify rotate`) the plugin
+sends one HTTPS heartbeat to `https://api.chatcraft.app/owner/v1/heartbeat` with
+exactly these fields — **nothing else, no player data, no chat**:
 
 ```json
 {
@@ -61,10 +64,19 @@ verification; with phone notifications on, also on `/chatcraft status` and after
   "listing": true,
   "premium": true,
   "gameVersion": "1.8.8",
-  "pluginVersion": "1.1.0",
-  "voteLinks": ["https://vote.example.com"]
+  "pluginVersion": "1.2.0",
+  "voteLinks": ["https://vote.example.com"],
+  "directives": {
+    "join_announcement": "off"
+  }
 }
 ```
+
+`directives` mirrors your server's active directives (currently `join_announcement`:
+`"off"` or `"on"`). The plugin also pushes the same directives directly to
+connected ChatCraft clients over the `chatcraft:directives` plugin channel
+(`CC|Directives` on 1.8–1.12), which works even when the server is not verified
+and never inspects or intercepts player chat.
 
 `premium` is true when the server runs in online mode, or when the players who
 joined have Mojang account UUIDs: of the last 10 distinct players since startup,
@@ -129,6 +141,7 @@ keep the plugin enabled.
 | `/chatcraft status` | `chatcraft.admin` (ops by default) | Shows verified/listed state and the last heartbeat result; with notifications on, sends a heartbeat first and adds their state, subscriber counts and sends against the limits |
 | `/chatcraft staff [host[:port]]` | `chatcraft.staff` (ops by default) | Prints the single-use enrolment link (15 min) for a staff phone |
 | `/chatcraft name [text]` | `chatcraft.admin` (ops by default) | Shows or sets the name the server is listed under (a `name` in `config.yml` wins). Without a valid name the server is not listed |
+| `/chatcraft directives [join-announcement <on\|off>]` | `chatcraft.admin` (ops by default) | Shows or toggles server directives saved in `directives.yml` (`directives.join-announcement` in `config.yml` wins if set) |
 | `/chatcraft staff list` | `chatcraft.admin` (ops by default) | Lists the enrolled staff phones by name, platform and last seen |
 | `/chatcraft staff remove <name>` | `chatcraft.admin` (ops by default) | Removes a staff member's enrolled devices by name |
 | `/chatcraft alert <text>` | `chatcraft.admin` (ops by default) | Raises a console alert to all enrolled staff devices |
@@ -150,6 +163,26 @@ out of order) is refused with a line that shows the format again.
 ```
 /chatcraft notify player Steve --in 24h Your vote is ready again!
 ```
+
+## Server directives
+
+Installing the plugin automatically tells ChatCraft clients to disable the
+automatic join announcement on your server (`join_announcement: off`), with
+**no verification or configuration required**.
+
+- **In-game toggle:** `/chatcraft directives` shows the active setting and where
+  it comes from (`default`, `command`, or `config`). Run
+  `/chatcraft directives join-announcement <on|off>` to save the choice to
+  `plugins/ChatCraft/directives.yml`, broadcast it immediately to online
+  ChatCraft clients, and sync it on the heartbeat if verified.
+- **Config override:** uncommenting `directives.join-announcement` (`true` or
+  `false`) in `plugins/ChatCraft/config.yml` overrides `directives.yml` and
+  `/chatcraft directives`.
+- **How it works:** the plugin registers the `chatcraft:directives` plugin
+  channel (`CC|Directives` on 1.8–1.12) and sends the current directives JSON
+  when a client registers the channel, sends `{"t":"hello","v":1}`, or when an
+  admin changes a directive. The plugin never registers a chat listener or
+  inspects player chat.
 
 ## Staff toolkit
 
@@ -374,6 +407,7 @@ review (don't include player names or other player data).
 | `notify-personal.yml` | UUIDs of players who were given a personal link |
 | `notify-schedule.yml` | waiting scheduled notifications: UUID, text, time |
 | `notify-state.yml` | the last pause notice and the `premium` result (written even with notifications off) |
+| `directives.yml` | server directives toggled with `/chatcraft directives` |
 
 ## Build
 

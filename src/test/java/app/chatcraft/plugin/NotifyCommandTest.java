@@ -295,8 +295,10 @@ public class NotifyCommandTest {
     }
 
     private List<String> status() {
+        DirectivesFile directivesFile = new DirectivesFile(new java.io.File(tmp.getRoot(), "directives.yml"), f.logger);
+        DirectivesState directives = new DirectivesState(() -> null, directivesFile);
         StatusCommand status = new StatusCommand(heartbeat(), () -> f.config, f.credentials, f.direct, f.direct,
-                new NameReminder(() -> true, () -> "My Server", () -> "command"));
+                new NameReminder(() -> true, () -> "My Server", () -> "command"), directives);
         Chat console = CommandFixture.console();
         status.onCommand(console.sender, null, "chatcraft", new String[]{"status"});
         return console.lines;

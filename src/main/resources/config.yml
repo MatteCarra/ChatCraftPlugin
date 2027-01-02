@@ -60,3 +60,10 @@ staff-actions: []
 #       permission: ""      # optional: a permission node makes the topic restricted (below)
 #   personal: true          # allow notifyPlayer and /chatcraft notify player
 #   skip-if-online: true    # personal notifications are not pushed while the player is online on this server
+
+# Server directives sent to the ChatCraft app.
+# join-announcement: whether the app may send its automatic join message when connecting.
+# Default is false (off). You can also toggle it in game with
+# /chatcraft directives join-announcement <on|off>; a value set here wins over the command.
+# directives:
+#   join-announcement: false

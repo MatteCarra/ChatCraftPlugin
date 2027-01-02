@@ -13,6 +13,7 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -145,6 +146,40 @@ public class BackendClientTest {
         assertEquals("https://vote.example.com", sent.getAsJsonArray("voteLinks").get(0).getAsString());
         assertTrue(r.listed);
         assertFalse(r.disabled);
+    }
+
+    @Test
+    public void heartbeatIncludesDirectivesBlockWhenPresent() throws Exception {
+        responseBody = "{\"listed\":true,\"disabled\":false}";
+        BackendClient.HeartbeatBody body = new BackendClient.HeartbeatBody();
+        body.name = "Test Server";
+        body.languages = Arrays.asList("en");
+        body.listing = true;
+        body.premium = false;
+        body.gameVersion = "1.8.8";
+        body.pluginVersion = "1.2.0";
+        body.voteLinks = Collections.emptyList();
+        body.directives = Collections.singletonMap("join_announcement", "off");
+
+        client.heartbeat(7, "secretkey", body);
+        JsonObject sent = new JsonParser().parse(lastBody.get()).getAsJsonObject();
+        assertEquals(new HashSet<String>(Arrays.asList(
+                        "name", "languages", "listing", "premium", "gameVersion", "pluginVersion", "voteLinks",
+                        "directives")),
+                keysOf(sent));
+        JsonObject directives = sent.getAsJsonObject("directives");
+        assertEquals(Collections.singleton("join_announcement"), keysOf(directives));
+        assertEquals("off", directives.get("join_announcement").getAsString());
+
+        body.directives = Collections.singletonMap("join_announcement", "on");
+        client.heartbeat(7, "secretkey", body);
+        sent = new JsonParser().parse(lastBody.get()).getAsJsonObject();
+        assertEquals("on", sent.getAsJsonObject("directives").get("join_announcement").getAsString());
+
+        body.directives = Collections.emptyMap();
+        client.heartbeat(7, "secretkey", body);
+        sent = new JsonParser().parse(lastBody.get()).getAsJsonObject();
+        assertFalse(sent.has("directives"));
     }
 
     @Test
